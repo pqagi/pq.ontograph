@@ -1,0 +1,81 @@
+{
+ "folder": "pq/",
+ "pattern": "pq.$agentName[timestamp].json",
+ "shape": {
+  "contents": "quantos url",
+  "before": "pq.$agentName[timestamp]",
+  "after": "pq.$agentName[timestamp]"
+ },
+ "records": [
+  {
+   "file": "pq.pq[20261223T171520805].json",
+   "record": "pq.pq[20261223T171520805]",
+   "agent": "pq",
+   "saved": "2026-12-23 17:15:20",
+   "source": "garage-drive-walk/src/url_main.txt",
+   "title": "qOS drive into garage &gt;&gt; walk in garage",
+   "urlLength": 111326,
+   "shortAddress": null
+  },
+  {
+   "file": "pq.pq[20261223T183410643].json",
+   "record": "pq.pq[20261223T183410643]",
+   "agent": "pq",
+   "saved": "2026-12-23 18:34:10",
+   "source": "derived-light-init/payloads/url_response_world.txt",
+   "title": "qOS response world overlay",
+   "urlLength": 8713,
+   "shortAddress": "g:ht-lang-en.l:he-response-world.l:bo-response-world.8Dt"
+  },
+  {
+   "file": "pq.pq[20261223T183410851].json",
+   "record": "pq.pq[20261223T183410851]",
+   "agent": "pq",
+   "saved": "2026-12-23 18:34:10",
+   "source": "derived-light-init/payloads/url_talk_choice.txt",
+   "title": "qOS driver talk-mode choice overlay",
+   "urlLength": 37596,
+   "shortAddress": "g:ht-lang-en.l:he-talk-choice.l:bo-talk-choice.8Dt"
+  },
+  {
+   "file": "pq.pq[20261223T183411975].json",
+   "record": "pq.pq[20261223T183411975]",
+   "agent": "pq",
+   "saved": "2026-12-23 18:34:11",
+   "source": "derived-light-init/url_init_wrapper.txt",
+   "title": "qOS init wrapper · derived light",
+   "urlLength": 26907,
+   "shortAddress": null
+  },
+  {
+   "file": "pq.pq[20261223T202115416].json",
+   "record": "pq.pq[20261223T202115416]",
+   "agent": "pq",
+   "saved": "2026-12-23 20:21:15",
+   "source": "temple-url/live-reverse/url_live_reverse.txt",
+   "title": "qOS reverse parcel · temple",
+   "urlLength": 54845,
+   "shortAddress": null
+  },
+  {
+   "file": "pq.pq[20261223T204231266].json",
+   "record": "pq.pq[20261223T204231266]",
+   "agent": "pq",
+   "saved": "2026-12-23 20:42:31",
+   "source": "temple-url/map-motion/url_map_motion.txt",
+   "title": "qOS reverse parcel · 2D traversal · map motion · temple",
+   "urlLength": 31917,
+   "shortAddress": null
+  },
+  {
+   "file": "pq.pq[20261223T204747986].json",
+   "record": "pq.pq[20261223T204747986]",
+   "agent": "pq",
+   "saved": "2026-12-23 20:47:47",
+   "source": "temple-url/map-motion/url_payload_top_iframes.txt",
+   "title": "qOS payload top page · 2D map motion · temple",
+   "urlLength": 120737,
+   "shortAddress": null
+  }
+ ]
+}
