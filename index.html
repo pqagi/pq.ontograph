@@ -167,9 +167,16 @@ comes before / what comes next as edges. The flowchart redraws from this seed.
   .cosbar .costitle { font-size: 12px; color: #ffe08a; }
   .cosbar .cosnow { font-size: 11px; color: #b7f3e6; margin-left: auto; }
   #designOptions[hidden] { display: none !important; }
+
+  /* full-screen loading overlay, 80% opacity, requested 23 Dec */
+  #loadOverlay { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; background: rgba(5, 11, 18, 0.8); }
+  #loadOverlay.on { display: flex; }
+  #loadOverlay .loadtxt { font-size: 28px; color: #fff6d8; text-align: center; }
+  #loadOverlay .dots { display: inline-block; min-width: 1.6em; text-align: left; }
 </style>
 </head>
 <body>
+<div id="loadOverlay" class="on" aria-live="polite" aria-hidden="false"><div class="loadtxt">🕹️🌉💭 <span class="dots" id="loadDots">...</span></div></div>
 <div class="cosbar" id="cosbar">
   <button type="button" class="sandwich" id="cosToggle" aria-expanded="false" aria-controls="designOptions" aria-label="Cosmetics and settings" title="Cosmetics and settings"><span></span><span></span><span></span></button>
   <span class="costitle">Cosmetics &amp; settings</span>
@@ -2283,16 +2290,54 @@ function setMsg(t, bad) {
   if (loadDepth > 0) return;
   paintMsg(pendingMsg, pendingBad);
 }
+let dotTimer = 0;
+let dotStep = 0;
+const overlay = document.getElementById("loadOverlay");
+const dotsEl = document.getElementById("loadDots");
+function showOverlay() {
+  if (!overlay) return;
+  if (hideTimer) { clearTimeout(hideTimer); hideTimer = 0; }
+  overlayShownAt = Date.now();
+  overlay.classList.add("on");
+  overlay.setAttribute("aria-hidden", "false");
+  if (!dotTimer) {
+    dotStep = 0;
+    const frames = [".", "..", "..."];
+    dotsEl.textContent = frames[0];
+    dotTimer = setInterval(() => {
+      dotStep = (dotStep + 1) % frames.length;
+      dotsEl.textContent = frames[dotStep];
+    }, 400);
+  }
+}
+let overlayShownAt = 0;
+let hideTimer = 0;
+const MIN_OVERLAY_MS = 1400;
+function hideOverlay() {
+  if (!overlay) return;
+  const started = overlayShownAt || Date.now();
+  const wait = Math.max(0, MIN_OVERLAY_MS - (Date.now() - started));
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    hideTimer = 0;
+    if (loadDepth > 0) return;
+    overlay.classList.remove("on");
+    overlay.setAttribute("aria-hidden", "true");
+    if (dotTimer) { clearInterval(dotTimer); dotTimer = 0; }
+  }, wait);
+}
 function beginLoad() {
   loadDepth++;
   payloadBox.classList.add("busy");
   paintMsg(LOADING, false);
+  showOverlay();
 }
 function endLoad() {
   loadDepth = Math.max(0, loadDepth - 1);
   if (loadDepth === 0) {
     payloadBox.classList.remove("busy");
     paintMsg(pendingMsg, pendingBad);
+    hideOverlay();
   }
 }
 function paint() { return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); }
@@ -2598,5 +2643,19 @@ async function loadLive() {
 })();
 </script>
 
+<script>
+(function () {
+  const dots = document.getElementById("loadDots");
+  if (!dots) return;
+  const frames = [".", "..", "..."];
+  let i = 2;
+  setInterval(() => {
+    const o = document.getElementById("loadOverlay");
+    if (!o || !o.classList.contains("on")) return;
+    i = (i + 1) % frames.length;
+    dots.textContent = frames[i];
+  }, 400);
+})();
+</script>
 </body>
 </html>
