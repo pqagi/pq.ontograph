@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowcharts, top to bottom</title>
+<!--
+SEED FORMAT (edit the JSON block below with id="seed"; reload the file, no server needed)
+{
+  "views": [
+    {
+      "id": "unique-id",
+      "title": "Tab name",
+      "layout": "dependency" | "sequence" | "spoken",
+        dependency: edges are recorded links {from, to, label}. A dependsOn or consumes
+                    link is read as "to comes before from"; any other label is read as
+                    "from comes before to". What comes before sits lower, what comes
+                    next sits higher. Origin at the bottom, where it goes at the top.
+        sequence:   a process. Each node has "step" (start = 0, counting up in the
+                    real step order). Higher step = higher on screen. A link to a
+                    node that is not on a higher step is drawn as a loop or return.
+                    Start at the bottom, end at the top.
+        spoken:     no links. Nodes are shown in list order, first at the bottom.
+      "start": "node-id",          (sequence only)
+      nodes may carry "step": 0, 1, 2 ...   (sequence only)
+      "focus": "node-id",          the focus point shown when the view opens
+      "nodes": [
+        { "id": "a", "label": "Full text on the box", "kind": "task",
+          "what": "what this is (optional, shown in the focus panel)",
+          "why":  "why it is here (optional; if missing the panel says not recorded)",
+          "said": "20:41" (optional time stamp) }
+      ],
+      "edges": [ { "from": "a", "to": "b", "label": "next" } ]
+    }
+  ]
+}
+An agent adds what is being built as a node, records why in "why", and records what
+comes before / what comes next as edges. The flowchart redraws from this seed.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #050b12; color: #eef4fb; font-family: system-ui, -apple-system, sans-serif; }
+  body { padding: 6px; }
+  nav { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-bottom: 6px; }
+  nav button { border: 1px solid #35506a; background: #122033; color: #e7f1fa; border-radius: 999px; padding: 6px 9px; font-size: 12px; }
+  nav button[aria-pressed="true"] { background: #d7f6ea; color: #083028; }
+  .frame {
+    position: relative;
+    width: min(100%, 430px);
+    aspect-ratio: 9 / 32;
+    margin: 0 auto;
+    border: 2px solid #2b4258;
+    background: #0b1622;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .head { padding: 6px 8px 4px; border-bottom: 1px solid #22384c; }
+  .head h1 { margin: 0; font-size: 15px; }
+  .head .sub { font-size: 11px; color: #a9bfd3; line-height: 1.3; }
+  .head .note { font-size: 11.5px; color: #ffd27a; line-height: 1.3; margin-top: 2px; font-weight: 600; }
+  .stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .zone { position: absolute; left: 4px; font-size: 9.5px; letter-spacing: .04em; color: #6f8aa3; text-transform: uppercase; pointer-events: none; }
+  .node {
+    position: absolute; margin: 0; padding: 3px 5px;
+    border: 1.5px solid #5f86a8; border-radius: 7px; background: #14283b; color: #f1f6fb;
+    font: 600 11px/1.22 system-ui, -apple-system, sans-serif; text-align: center;
+    cursor: pointer; z-index: 2; overflow-wrap: anywhere;
+  }
+  .node .k { display: block; font-size: 8.5px; font-weight: 500; color: #8fd0c4; }
+  .node.decision { border-radius: 4px; border-style: dashed; background: #1d2a3f; }
+  .node.start, .node.end { border-radius: 14px; background: #173326; border-color: #5fbf8f; }
+  .node.unlinked { border-style: dotted; }
+  .node.before { border-color: #6ec8d8; }
+  .node.next { border-color: #b79cff; }
+  .node.focus { border: 3px solid #ffb020; background: #3a2a0c; box-shadow: 0 0 0 3px rgba(255,176,32,.35), 0 0 18px rgba(255,176,32,.6); z-index: 3; }
+  .pin { position: absolute; z-index: 4; background: #ffb020; color: #1c1200; font: 800 9px/1 system-ui, sans-serif; padding: 3px 5px; border-radius: 4px; pointer-events: none; letter-spacing: .06em; }
+  .panel { border-top: 2px solid #ffb020; background: #101c2b; padding: 5px 8px 6px; font-size: 11px; line-height: 1.3; }
+  .panel .row { margin: 1px 0; }
+  .panel b { color: #ffd27a; }
+  .panel .nr { color: #9eb2c6; font-style: italic; }
+  .moves { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .moves button { border: 1px solid #44627e; background: #16283b; color: #e7f1fa; border-radius: 6px; padding: 4px 6px; font-size: 10.5px; text-align: left; }
+  .moves button.b { border-color: #6ec8d8; }
+  .moves button.n { border-color: #b79cff; }
+  .moves .none { color: #9eb2c6; font-size: 10.5px; }
+  body.solo { padding: 0; }
+  body.solo nav { display: none; }
+</style>
+</head>
+<body>
+<nav id="tabs"></nav>
+<main class="frame" id="frame">
+  <div class="head"><h1 id="title"></h1><div class="sub" id="sub"></div><div class="note" id="note" hidden></div></div>
+  <div class="stage" id="stage"></div>
+  <div class="panel" id="panel"></div>
+</main>
+<script type="application/json" id="seed">
+{
+ "views": [
+  {
+   "id": "semantic",
+   "title": "Semantic Studio",
+   "layout": "dependency",
+   "focus": "dossier-check",
+   "nodes": [
+    {
+     "id": "asset",
+     "label": "Property asset",
+     "kind": "concept",
+     "what": "Umbrella concept for property assets"
+    },
+    {
+     "id": "building",
+     "label": "Building",
+     "kind": "concept",
+     "what": "A complete physical building"
+    },
+    {
+     "id": "unit",
+     "label": "Property unit",
+     "kind": "concept",
+     "what": "A distinct occupiable unit"
+    },
+    {
+     "id": "asset-record",
+     "label": "Asset record",
+     "kind": "class",
+     "what": "Class of asset records"
+    },
+    {
+     "id": "building-record",
+     "label": "Building record",
+     "kind": "class",
+     "what": "Class of building dossier records"
+    },
+    {
+     "id": "asset-type",
+     "label": "Asset type",
+     "kind": "field",
+     "what": "Classification of the dossier subject"
+    },
+    {
+     "id": "crm-property",
+     "label": "CRM.property",
+     "kind": "field",
+     "what": "Identifier in CRM that denotes a building"
+    },
+    {
+     "id": "pms-unit",
+     "label": "PMS.unit",
+     "kind": "field",
+     "what": "Identifier in PMS that denotes a unit"
+    },
+    {
+     "id": "declaration",
+     "label": "Technical declaration",
+     "kind": "field",
+     "what": "Boolean presence of declaration"
+    },
+    {
+     "id": "inspection",
+     "label": "Inspection report",
+     "kind": "field",
+     "what": "Boolean presence of inspection report"
+    },
+    {
+     "id": "diligence",
+     "label": "Due diligence",
+     "kind": "process",
+     "what": "Assess an evidence dossier"
+    },
+    {
+     "id": "dossier-check",
+     "label": "Evidence completeness",
+     "kind": "control",
+     "what": "Evaluates the dossier under the selected scope"
+    },
+    {
+     "id": "dossier-contract",
+     "label": "Dossier decision",
+     "kind": "contract",
+     "what": "allow, hold or out_of_scope"
+    },
+    {
+     "id": "crm",
+     "label": "CRM",
+     "kind": "application",
+     "what": "Consumes the dossier decision"
+    },
+    {
+     "id": "pms",
+     "label": "PMS",
+     "kind": "application",
+     "what": "Consumes the dossier decision"
+    }
+   ],
+   "edges": [
+    {
+     "from": "building",
+     "to": "asset",
+     "label": "broader"
+    },
+    {
+     "from": "unit",
+     "to": "asset",
+     "label": "broader"
+    },
+    {
+     "from": "building-record",
+     "to": "asset-record",
+     "label": "subClassOf"
+    },
+    {
+     "from": "crm-property",
+     "to": "building",
+     "label": "mapsTo"
+    },
+    {
+     "from": "pms-unit",
+     "to": "unit",
+     "label": "mapsTo"
+    },
+    {
+     "from": "dossier-check",
+     "to": "building",
+     "label": "dependsOn"
+    },
+    {
+     "from": "dossier-check",
+     "to": "inspection",
+     "label": "dependsOn"
+    },
+    {
+     "from": "diligence",
+     "to": "dossier-check",
+     "label": "dependsOn"
+    },
+    {
+     "from": "dossier-check",
+     "to": "dossier-contract",
+     "label": "implements"
+    },
+    {
+     "from": "crm",
+     "to": "dossier-contract",
+     "label": "consumes"
+    },
+    {
+     "from": "pms",
+     "to": "dossier-contract",
+     "label": "consumes"
+    }
+   ]
+  },
+  {
+   "id": "process",
+   "title": "Process Modeler",
+   "layout": "sequence",
+   "focus": "diligence",
+   "nodes": [
+    {
+     "id": "start",
+     "label": "New opportunity",
+     "kind": "start",
+     "step": 0
+    },
+    {
+     "id": "t1",
+     "label": "Record opportunity and mandate",
+     "kind": "task",
+     "step": 1
+    },
+    {
+     "id": "t2",
+     "label": "Assess the market and business case",
+     "kind": "task",
+     "step": 2
+    },
+    {
+     "id": "screen",
+     "label": "Mandate fit?",
+     "kind": "decision",
+     "step": 3
+    },
+    {
+     "id": "t3",
+     "label": "Set up the document room",
+     "kind": "task",
+     "step": 4
+    },
+    {
+     "id": "stop",
+     "label": "Opportunity archived",
+     "kind": "end",
+     "step": 4
+    },
+    {
+     "id": "t4",
+     "label": "Consolidate due diligence and risks",
+     "kind": "task",
+     "step": 5
+    },
+    {
+     "id": "diligence",
+     "label": "Sufficient evidence?",
+     "kind": "decision",
+     "step": 6
+    },
+    {
+     "id": "t5",
+     "label": "Approve the investment plan",
+     "kind": "task",
+     "step": 7
+    },
+    {
+     "id": "t6",
+     "label": "Negotiate terms and funding",
+     "kind": "task",
+     "step": 8
+    },
+    {
+     "id": "invest",
+     "label": "Acquisition authorized?",
+     "kind": "decision",
+     "step": 9
+    },
+    {
+     "id": "t7",
+     "label": "Finalize acquisition and closing",
+     "kind": "task",
+     "step": 10
+    },
+    {
+     "id": "t8",
+     "label": "Create the asset record and assign owners",
+     "kind": "task",
+     "step": 11
+    },
+    {
+     "id": "works",
+     "label": "Improvements needed?",
+     "kind": "decision",
+     "step": 12
+    },
+    {
+     "id": "t9",
+     "label": "Plan asset improvements",
+     "kind": "task",
+     "step": 13
+    },
+    {
+     "id": "t10",
+     "label": "Manage works and acceptance",
+     "kind": "task",
+     "step": 14
+    },
+    {
+     "id": "accept",
+     "label": "Works accepted?",
+     "kind": "decision",
+     "step": 15
+    },
+    {
+     "id": "t11",
+     "label": "Select a tenant",
+     "kind": "task",
+     "step": 16
+    },
+    {
+     "id": "t12",
+     "label": "Finalize lease and guarantees",
+     "kind": "task",
+     "step": 17
+    },
+    {
+     "id": "t13",
+     "label": "Hand over the property and activate services",
+     "kind": "task",
+     "step": 18
+    },
+    {
+     "id": "t14",
+     "label": "Manage rent, services, and maintenance",
+     "kind": "task",
+     "step": 19
+    },
+    {
+     "id": "t15",
+     "label": "Review performance and risks",
+     "kind": "task",
+     "step": 20
+    },
+    {
+     "id": "strategy",
+     "label": "Asset strategy?",
+     "kind": "decision",
+     "step": 21
+    },
+    {
+     "id": "t16",
+     "label": "Prepare the exit strategy and dossier",
+     "kind": "task",
+     "step": 22
+    },
+    {
+     "id": "t17",
+     "label": "Complete the sale and transfer",
+     "kind": "task",
+     "step": 23
+    },
+    {
+     "id": "t18",
+     "label": "Close accounts and archive evidence",
+     "kind": "task",
+     "step": 24
+    },
+    {
+     "id": "end",
+     "label": "Lifecycle closed and recorded",
+     "kind": "end",
+     "step": 25
+    }
+   ],
+   "edges": [
+    {
+     "from": "start",
+     "to": "t1",
+     "label": "next"
+    },
+    {
+     "from": "t1",
+     "to": "t2",
+     "label": "next"
+    },
+    {
+     "from": "t2",
+     "to": "screen",
+     "label": "next"
+    },
+    {
+     "from": "t3",
+     "to": "t4",
+     "label": "next"
+    },
+    {
+     "from": "t4",
+     "to": "diligence",
+     "label": "next"
+    },
+    {
+     "from": "t5",
+     "to": "t6",
+     "label": "next"
+    },
+    {
+     "from": "t6",
+     "to": "invest",
+     "label": "next"
+    },
+    {
+     "from": "t7",
+     "to": "t8",
+     "label": "next"
+    },
+    {
+     "from": "t8",
+     "to": "works",
+     "label": "next"
+    },
+    {
+     "from": "t9",
+     "to": "t10",
+     "label": "next"
+    },
+    {
+     "from": "t10",
+     "to": "accept",
+     "label": "next"
+    },
+    {
+     "from": "t11",
+     "to": "t12",
+     "label": "next"
+    },
+    {
+     "from": "t12",
+     "to": "t13",
+     "label": "next"
+    },
+    {
+     "from": "t13",
+     "to": "t14",
+     "label": "next"
+    },
+    {
+     "from": "t14",
+     "to": "t15",
+     "label": "next"
+    },
+    {
+     "from": "t15",
+     "to": "strategy",
+     "label": "next"
+    },
+    {
+     "from": "t16",
+     "to": "t17",
+     "label": "next"
+    },
+    {
+     "from": "t17",
+     "to": "t18",
+     "label": "next"
+    },
+    {
+     "from": "t18",
+     "to": "end",
+     "label": "next"
+    },
+    {
+     "from": "screen",
+     "to": "t3",
+     "label": "Yes"
+    },
+    {
+     "from": "screen",
+     "to": "stop",
+     "label": "No"
+    },
+    {
+     "from": "diligence",
+     "to": "t3",
+     "label": "Supplement"
+    },
+    {
+     "from": "diligence",
+     "to": "t5",
+     "label": "Proceed"
+    },
+    {
+     "from": "invest",
+     "to": "t7",
+     "label": "Yes"
+    },
+    {
+     "from": "invest",
+     "to": "stop",
+     "label": "No"
+    },
+    {
+     "from": "works",
+     "to": "t9",
+     "label": "Yes"
+    },
+    {
+     "from": "works",
+     "to": "t11",
+     "label": "No"
+    },
+    {
+     "from": "accept",
+     "to": "t9",
+     "label": "Revise"
+    },
+    {
+     "from": "accept",
+     "to": "t11",
+     "label": "Accept"
+    },
+    {
+     "from": "strategy",
+     "to": "t14",
+     "label": "Retain"
+    },
+    {
+     "from": "strategy",
+     "to": "t11",
+     "label": "Re-lease"
+    },
+    {
+     "from": "strategy",
+     "to": "t16",
+     "label": "Sell"
+    }
+   ],
+   "start": "start"
+  },
+  {
+   "id": "library",
+   "title": "Library",
+   "layout": "dependency",
+   "focus": "decision-control",
+   "nodes": [
+    {
+     "id": "edition",
+     "label": "Edition",
+     "kind": "concept",
+     "what": "A published edition. Several copies may share its ISBN."
+    },
+    {
+     "id": "physical-copy",
+     "label": "Physical copy",
+     "kind": "concept",
+     "what": "One item on the shelf, identified by copy_id."
+    },
+    {
+     "id": "copy-id",
+     "label": "loans.copy_id",
+     "kind": "field",
+     "what": "Identifier for the individual physical copy."
+    },
+    {
+     "id": "available",
+     "label": "Available to lend",
+     "kind": "field",
+     "what": "Boolean availability of the selected copy."
+    },
+    {
+     "id": "library-app",
+     "label": "Home library",
+     "kind": "application",
+     "what": "Records loans for personal physical copies."
+    },
+    {
+     "id": "decision-control",
+     "label": "Decision control",
+     "kind": "control",
+     "what": "A physical copy can be lent only when that copy is available."
+    },
+    {
+     "id": "decision-contract",
+     "label": "Decision contract",
+     "kind": "contract",
+     "what": "The application evaluates the declared facts for this decision."
+    }
+   ],
+   "edges": [
+    {
+     "from": "copy-id",
+     "to": "physical-copy",
+     "label": "mapsTo"
+    },
+    {
+     "from": "physical-copy",
+     "to": "edition",
+     "label": "dependsOn"
+    },
+    {
+     "from": "decision-control",
+     "to": "available",
+     "label": "dependsOn"
+    },
+    {
+     "from": "decision-control",
+     "to": "decision-contract",
+     "label": "implements"
+    },
+    {
+     "from": "library-app",
+     "to": "decision-contract",
+     "label": "consumes"
+    }
+   ]
+  },
+  {
+   "id": "mine",
+   "title": "My graph choices",
+   "layout": "dependency",
+   "focus": "m-top",
+   "nodes": [
+    {
+     "id": "m-init",
+     "label": "init wrapper stays top",
+     "kind": "concept",
+     "what": "The init wrapper stays the top page."
+    },
+    {
+     "id": "m-overlay",
+     "label": "choice overlay in iframe",
+     "kind": "concept",
+     "what": "Its first-level iframe is the choice overlay"
+    },
+    {
+     "id": "m-payload",
+     "label": "payload one level further in",
+     "kind": "concept",
+     "what": "The payload itself loads one level further in, as #world inside that overlay"
+    },
+    {
+     "id": "m-initfield",
+     "label": "payload field on init screen",
+     "kind": "concept",
+     "what": "The one payload field is only on the init choice screen."
+    },
+    {
+     "id": "m-copy",
+     "label": "wrapper copy in iframe 1",
+     "kind": "concept",
+     "what": "pushes a copy of the wrapper into iframe 1"
+    },
+    {
+     "id": "m-iframe2",
+     "label": "payload loaded in iframe 2",
+     "kind": "concept",
+     "what": "loads the payload into iframe 2"
+    },
+    {
+     "id": "m-top",
+     "label": "payload becomes the top page",
+     "kind": "concept",
+     "what": "The payload becomes the top page"
+    }
+   ],
+   "edges": [
+    {
+     "from": "m-overlay",
+     "to": "m-init",
+     "label": "dependsOn"
+    },
+    {
+     "from": "m-payload",
+     "to": "m-overlay",
+     "label": "dependsOn"
+    },
+    {
+     "from": "m-copy",
+     "to": "m-top",
+     "label": "dependsOn"
+    },
+    {
+     "from": "m-iframe2",
+     "to": "m-top",
+     "label": "dependsOn"
+    }
+   ]
+  },
+  {
+   "id": "wording",
+   "title": "Your wording",
+   "layout": "spoken",
+   "focus": "q8",
+   "nodes": [
+    {
+     "id": "q1",
+     "label": "Nothing is moving still picture or view",
+     "kind": "concept",
+     "said": "20:41"
+    },
+    {
+     "id": "q2",
+     "label": "also there's no extending payload from where i am, only from the init screen..",
+     "kind": "concept",
+     "said": "20:42"
+    },
+    {
+     "id": "q3",
+     "label": "extending payload means from where you are, with ability to go to payload and view before",
+     "kind": "concept",
+     "said": "20:43"
+    },
+    {
+     "id": "q4",
+     "label": "init payload - pushes payload screen into iframe and becomes top?",
+     "kind": "concept",
+     "said": "20:43"
+    },
+    {
+     "id": "q5",
+     "label": "init wrapper cannot stay the top page",
+     "kind": "concept",
+     "said": "20:44"
+    },
+    {
+     "id": "q6",
+     "label": "payload = top page",
+     "kind": "concept",
+     "said": "20:44"
+    },
+    {
+     "id": "q7",
+     "label": "init wrapper >> parcel >> payload >> push wrapper copy to iframe 1, load payload iframe 2?",
+     "kind": "concept",
+     "said": "20:46"
+    },
+    {
+     "id": "q8",
+     "label": "we have a wrapper, then we're creating another copy of a wrapper, and another iframe, then opening another iframe with a, what is, uh, loaded. You know, we have a definition problem.",
+     "kind": "concept",
+     "said": "20:48"
+    }
+   ],
+   "edges": []
+  }
+ ]
+}
+</script>
+<script>
+const SEED = JSON.parse(document.getElementById("seed").textContent);
+const params = new URLSearchParams(location.search);
+const only = params.get("view");
+if (only) document.body.classList.add("solo");
+
+// Which end of a recorded link comes first.
+const TARGET_FIRST = new Set(["dependsOn", "consumes"]);
+function flowOf(view, e) {
+  if (view.layout === "dependency" && TARGET_FIRST.has(e.label)) return { a: e.to, b: e.from };
+  return { a: e.from, b: e.to };
+}
+
+let current = null, focusId = null;
+
+function build(view) {
+  const byId = new Map(view.nodes.map(n => [n.id, n]));
+  const edges = view.edges.filter(e => byId.has(e.from) && byId.has(e.to)).map(e => ({ ...e, ...flowOf(view, e) }));
+  const level = new Map();
+  const back = new Set();
+  if (view.layout === "spoken") {
+    view.nodes.forEach((n, i) => level.set(n.id, i));
+  } else if (view.layout === "sequence") {
+    // Level = recorded step order ("step" on each node, start = 0). Not a cyclic depth.
+    // A link whose target is not on a higher step is a loop or a return.
+    if (view.nodes.every(n => typeof n.step === "number")) view.nodes.forEach(n => level.set(n.id, n.step));
+    else {
+      const out = new Map(view.nodes.map(n => [n.id, []]));
+      edges.forEach((e, i) => out.get(e.a).push(i));
+      const start = view.start || view.nodes[0].id;
+      level.set(start, 0);
+      const queue = [start];
+      while (queue.length) { const u = queue.shift(); for (const i of out.get(u)) { const v = edges[i].b; if (!level.has(v)) { level.set(v, level.get(u) + 1); queue.push(v); } } }
+      view.nodes.forEach(n => { if (!level.has(n.id)) level.set(n.id, 0); });
+    }
+    edges.forEach((e, i) => { if (!(level.get(e.b) > level.get(e.a))) back.add(i); });
+  } else {
+    // dependency: longest path from the origins (nodes nothing comes before)
+    view.nodes.forEach(n => level.set(n.id, 0));
+    for (let it = 0; it < view.nodes.length; it++) {
+      let changed = false;
+      edges.forEach(e => { if (level.get(e.b) < level.get(e.a) + 1) { level.set(e.b, level.get(e.a) + 1); changed = true; } });
+      if (!changed) break;
+    }
+  }
+  return { byId, edges, level, back };
+}
+
+function show(view) {
+  current = view;
+  focusId = (params.get("focus") && view.nodes.some(n => n.id === params.get("focus"))) ? params.get("focus") : (view.focus || view.nodes[0].id);
+  document.getElementById("title").textContent = view.title;
+  const g = build(view);
+  const sub = document.getElementById("sub");
+  const note = document.getElementById("note");
+  note.hidden = true;
+  if (view.layout === "spoken") {
+    sub.textContent = "Spoken order: earliest at the bottom, later toward the top.";
+    note.hidden = false;
+    note.textContent = "No dependency was recorded between these lines, so no wires are drawn.";
+  } else if (view.layout === "sequence") {
+    sub.textContent = "Start at the bottom, end at the top. Arrows follow the recorded steps; loops and returns are dashed.";
+  } else {
+    sub.textContent = "Origin at the bottom, where it goes at the top. Each arrow runs from what comes before to what comes next, labelled with the recorded link.";
+  }
+  panel(view, g);
+  draw(view, g);
+}
+
+function draw(view, g) {
+  const stage = document.getElementById("stage");
+  stage.replaceChildren();
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.innerHTML = '<defs>' +
+    '<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dbe9f5"/></marker>' +
+    '<marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9f6e"/></marker>' +
+    '<marker id="arf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb020"/></marker>' +
+    '</defs>';
+  stage.append(svg);
+
+  const linked = new Set();
+  g.edges.forEach(e => { linked.add(e.from); linked.add(e.to); });
+  const maxL = Math.max(...view.nodes.map(n => g.level.get(n.id)));
+  const levels = [];
+  for (let l = 0; l <= maxL; l++) levels.push(view.nodes.filter(n => g.level.get(n.id) === l));
+
+  const gutter = view.layout === "sequence" ? 34 : view.layout === "spoken" ? 6 : 22;
+  const left = view.layout === "sequence" ? 30 : view.layout === "spoken" ? 6 : 22;
+  const innerW = W - left - gutter;
+  const gapX = 6;
+
+  // make boxes
+  const els = new Map();
+  view.nodes.forEach(n => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "node " + (n.kind || "") + (view.layout !== "spoken" && !linked.has(n.id) ? " unlinked" : "");
+    b.dataset.id = n.id;
+    if (n.kind && view.layout !== "spoken") { const k = document.createElement("span"); k.className = "k"; k.textContent = (n.said ? n.said + " · " : "") + n.kind; b.append(k); }
+    if (view.layout === "spoken" && n.said) { const k = document.createElement("span"); k.className = "k"; k.textContent = n.said; b.append(k); }
+    const t = document.createElement("span"); t.textContent = n.label; b.append(t);
+    b.addEventListener("click", () => { focusId = n.id; panel(view, g); draw(view, g); });
+    stage.append(b);
+    els.set(n.id, b);
+  });
+
+  // rows inside each level: spread across width, wrap when labels do not fit
+  // order nodes inside each level by where their neighbours sit, to reduce crossings
+  if (view.layout !== "spoken") {
+    const nbr = new Map(view.nodes.map(n => [n.id, []]));
+    g.edges.forEach(e => { nbr.get(e.a).push(e.b); nbr.get(e.b).push(e.a); });
+    const pos = new Map();
+    const reindex = () => { for (let l = 0; l <= maxL; l++) levels[l].forEach((n, i) => pos.set(n.id, (i + 0.5) / levels[l].length)); };
+    for (let l = 0; l <= maxL; l++) levels[l] = view.nodes.filter(n => g.level.get(n.id) === l);
+    reindex();
+    for (let it = 0; it < 6; it++) {
+      const seq = it % 2 ? [...Array(maxL + 1).keys()].reverse() : [...Array(maxL + 1).keys()];
+      for (const l of seq) {
+        const bary = n => { const ns = nbr.get(n.id).filter(m => g.level.get(m) !== l); return ns.length ? ns.reduce((s, m) => s + pos.get(m), 0) / ns.length : pos.get(n.id); };
+        levels[l] = levels[l].map((n, i) => [n, bary(n), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+        reindex();
+      }
+    }
+  }
+  const perRow = view.layout === "spoken" ? 1 : 3;
+  const rowsOf = levels.map(nodes => {
+    const rows = [];
+    let row = [];
+    nodes.forEach(n => { row.push(n); if (row.length === perRow) { rows.push(row); row = []; } });
+    if (row.length) rows.push(row);
+    return rows;
+  });
+  // size boxes
+  rowsOf.forEach(rows => rows.forEach(row => {
+    const w = Math.floor((innerW - gapX * (row.length - 1)) / row.length);
+    row.forEach(n => { els.get(n.id).style.width = Math.min(w, view.layout === "spoken" ? innerW : 200) + "px"; });
+  }));
+  const rowHeights = rowsOf.map(rows => rows.map(row => Math.max(...row.map(n => els.get(n.id).offsetHeight))));
+  const totalRows = rowHeights.reduce((s, r) => s + r.length, 0);
+  const sumH = rowHeights.flat().reduce((s, h) => s + h, 0);
+  const padTop = 16, padBot = 16;
+  const free = H - padTop - padBot - sumH;
+  const gap = Math.max(6, free / Math.max(1, totalRows - 1 + 0));
+  // place from bottom: level 0 first
+  const rect = new Map();
+  let y = H - padBot;
+  const allRows = [];
+  rowsOf.forEach((rows, l) => rows.forEach((row, ri) => allRows.push({ l, row })));
+  allRows.forEach(({ l, row }, idx) => {
+    const h = Math.max(...row.map(n => els.get(n.id).offsetHeight));
+    const top = y - h;
+    const widths = row.map(n => els.get(n.id).offsetWidth);
+    const total = widths.reduce((s, w) => s + w, 0);
+    const spare = innerW - total;
+    const spacing = row.length > 1 ? Math.min(spare / (row.length - 1), 40) : 0;
+    const used = total + spacing * (row.length - 1);
+    let x = left + (innerW - used) / 2;
+    row.forEach((n, i) => {
+      const el = els.get(n.id);
+      const eh = el.offsetHeight;
+      const ey = top + (h - eh) / 2;
+      el.style.left = x + "px"; el.style.top = ey + "px";
+      rect.set(n.id, { x, y: ey, w: el.offsetWidth, h: eh, cx: x + el.offsetWidth / 2, cy: ey + eh / 2, l });
+      x += el.offsetWidth + spacing;
+    });
+    y = top - gap;
+  });
+
+  // zone labels
+  const zTop = document.createElement("div"); zTop.className = "zone"; zTop.style.top = "2px";
+  zTop.textContent = view.layout === "spoken" ? "later ↑" : "where it goes ↑";
+  const zBot = document.createElement("div"); zBot.className = "zone"; zBot.style.bottom = "2px";
+  zBot.textContent = view.layout === "spoken" ? "↓ earliest, origin" : "↓ origin";
+  stage.append(zTop, zBot);
+
+  // wires
+  const NS = "http://www.w3.org/2000/svg";
+  const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.append(e); return e; };
+  const label = (x, y, text, color) => {
+    const t = add("text", { x, y, fill: color || "#cfe0ef", "font-size": 8.5, "text-anchor": "middle", "font-family": "system-ui, sans-serif" });
+    t.textContent = text;
+    const bb = t.getBBox();
+    const r = add("rect", { x: bb.x - 2, y: bb.y - 1, width: bb.width + 4, height: bb.height + 2, fill: "#0b1622", rx: 2 });
+    svg.insertBefore(r, t);
+  };
+  let laneL = 0, laneR = 0;
+  g.edges.forEach((e, i) => {
+    const A = rect.get(e.a), B = rect.get(e.b);
+    const isBack = g.back.has(i);
+    const touchesFocus = e.a === focusId || e.b === focusId;
+    const color = touchesFocus ? "#ffb020" : isBack ? "#ff9f6e" : "#dbe9f5";
+    const marker = touchesFocus ? "url(#arf)" : isBack ? "url(#arb)" : "url(#ar)";
+    const sw = touchesFocus ? 2.6 : 1.8;
+    let d, lx, ly;
+    if (isBack || B.l <= A.l) {
+      // loop or return: route round the side
+      const goLeft = laneL <= laneR;
+      let sx, ex, sideX;
+      if (goLeft) { sideX = 8 + laneL * 7; laneL++; sx = A.x; ex = B.x; }
+      else { sideX = W - 6 - laneR * 7; laneR++; sx = A.x + A.w; ex = B.x + B.w; }
+      d = "M" + sx + "," + A.cy + " H" + sideX + " V" + B.cy + " H" + ex;
+      const p = add("path", { d, fill: "none", stroke: color, "stroke-width": sw, "stroke-dasharray": "5 3", "marker-end": marker });
+      label(goLeft ? sideX + 2 : sideX - 2, (A.cy + B.cy) / 2, e.label, color);
+      const lt = svg.lastChild; lt.setAttribute("transform", "rotate(-90 " + lt.getAttribute("x") + " " + lt.getAttribute("y") + ")");
+      return;
+    }
+    if (A.l === B.l) {
+      const right = B.cx > A.cx;
+      const sx = right ? A.x + A.w : A.x, ex = right ? B.x : B.x + B.w;
+      d = "M" + sx + "," + A.cy + " L" + ex + "," + B.cy;
+      add("path", { d, fill: "none", stroke: color, "stroke-width": sw, "marker-end": marker });
+      label((sx + ex) / 2, (A.cy + B.cy) / 2 - 3, e.label, color);
+      return;
+    }
+    const x1 = A.cx, y1 = A.y, x2 = B.cx, y2 = B.y + B.h;
+    const my = (y1 + y2) / 2;
+    const bez = t => { const u = 1 - t; return [u*u*u*x1 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x2, u*u*u*y1 + 3*u*u*t*my + 3*u*t*t*my + t*t*t*y2]; };
+    let hits = false;
+    rect.forEach((R, id) => {
+      if (id === e.a || id === e.b) return;
+      for (let t = 0.04; t <= 0.96; t += 0.03) { const [px, py] = bez(t); if (px > R.x - 3 && px < R.x + R.w + 3 && py > R.y - 3 && py < R.y + R.h + 3) hits = true; }
+    });
+    if (!hits) {
+      d = "M" + x1 + "," + y1 + " C" + x1 + "," + my + " " + x2 + "," + my + " " + x2 + "," + y2;
+      add("path", { d, fill: "none", stroke: color, "stroke-width": sw, "marker-end": marker });
+      lx = (x1 + x2) / 2; ly = my;
+      label(lx, ly + 3, e.label, color);
+    } else {
+      // would pass through another box: leave from the side and run up a side lane
+      const goLeft = (A.cx + B.cx) / 2 < W / 2;
+      let sideX, sx, ex;
+      if (goLeft) { sideX = 5 + laneL * 7; laneL++; sx = A.x; ex = B.x; }
+      else { sideX = W - 4 - laneR * 7; laneR++; sx = A.x + A.w; ex = B.x + B.w; }
+      d = "M" + sx + "," + A.cy + " H" + sideX + " V" + B.cy + " H" + ex;
+      add("path", { d, fill: "none", stroke: color, "stroke-width": sw, "marker-end": marker });
+      const t = add("text", {});
+      label(sideX, (A.cy + B.cy) / 2, e.label, color);
+      const lt = svg.lastChild; lt.setAttribute("transform", "rotate(-90 " + lt.getAttribute("x") + " " + lt.getAttribute("y") + ")");
+      svg.removeChild(t);
+    }
+  });
+
+  // focus styling and pin
+  els.forEach((el, id) => {
+    el.classList.remove("focus", "before", "next");
+    if (id === focusId) el.classList.add("focus");
+  });
+  g.edges.forEach(e => {
+    if (e.b === focusId) els.get(e.a).classList.add("before");
+    if (e.a === focusId) els.get(e.b).classList.add("next");
+  });
+  const F = rect.get(focusId);
+  if (F) {
+    const pin = document.createElement("div");
+    pin.className = "pin"; pin.textContent = "◎ FOCUS";
+    stage.append(pin);
+    const pw = pin.offsetWidth;
+    pin.style.left = Math.max(1, Math.min(W - pw - 1, F.cx - pw / 2)) + "px";
+    pin.style.top = Math.max(0, F.y - pin.offsetHeight + 2) + "px";
+  }
+}
+
+function panel(view, g) {
+  const p = document.getElementById("panel");
+  p.replaceChildren();
+  const n = g.byId.get(focusId);
+  const before = [], next = [];
+  g.edges.forEach(e => {
+    if (e.b === focusId) before.push({ id: e.a, label: e.label });
+    if (e.a === focusId) next.push({ id: e.b, label: e.label });
+  });
+  const row = (title, text, missing) => {
+    const d = document.createElement("div"); d.className = "row";
+    const b = document.createElement("b"); b.textContent = title + ": "; d.append(b);
+    const s = document.createElement("span"); if (missing) s.className = "nr"; s.textContent = text; d.append(s);
+    p.append(d);
+  };
+  row("Focus", n.label + (n.said ? " (" + n.said + ")" : ""));
+  row("What this is", n.what || n.label);
+  if (n.why) row("Why it is here", n.why); else row("Why it is here", "not recorded", true);
+  const nm = id => g.byId.get(id).label;
+  if (view.layout === "spoken") {
+    row("What comes before", "no dependency recorded", true);
+    row("What comes next", "no dependency recorded", true);
+  } else {
+    if (before.length) row("What comes before", before.map(x => nm(x.id) + " (" + x.label + ")").join("; "));
+    else row("What comes before", "nothing recorded before it", true);
+    if (next.length) row("What comes next", next.map(x => nm(x.id) + " (" + x.label + ")").join("; "));
+    else row("What comes next", "nothing recorded after it", true);
+  }
+  const mv = document.createElement("div"); mv.className = "moves";
+  const mk = (x, dir) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = dir;
+    b.textContent = (dir === "b" ? "↓ before: " : "↑ next: ") + nm(x.id);
+    b.addEventListener("click", () => { focusId = x.id; panel(view, g); draw(view, g); });
+    mv.append(b);
+  };
+  before.forEach(x => mk(x, "b")); next.forEach(x => mk(x, "n"));
+  if (!before.length && !next.length) { const s = document.createElement("span"); s.className = "none"; s.textContent = view.layout === "spoken" ? "No wires to follow from here. Tap any line to focus it." : "No wires from this node. Tap any box to focus it."; mv.append(s); }
+  p.append(mv);
+}
+
+const nav = document.getElementById("tabs");
+SEED.views.forEach(v => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = v.title;
+  b.dataset.view = v.id;
+  b.addEventListener("click", () => { [...nav.children].forEach(x => x.setAttribute("aria-pressed", String(x === b))); show(v); });
+  nav.append(b);
+});
+const first = SEED.views.find(v => v.id === only) || SEED.views[0];
+[...nav.children].forEach(x => x.setAttribute("aria-pressed", String(x.dataset.view === first.id)));
+show(first);
+window.addEventListener("resize", () => { panel(current, build(current)); draw(current, build(current)); });
+</script>
+</body>
+</html>
