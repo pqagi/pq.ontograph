@@ -173,6 +173,12 @@ comes before / what comes next as edges. The flowchart redraws from this seed.
   #loadOverlay.on { display: flex; }
   #loadOverlay .loadtxt { font-size: 28px; color: #fff6d8; text-align: center; }
   #loadOverlay .dots { display: inline-block; min-width: 1.6em; text-align: left; }
+
+  /* markdown CSS textbox inside the sandwich dropdown (24 Dec) */
+  .mdcss { width: min(100%, 430px); margin: 0 auto 6px; display: flex; flex-direction: column; gap: 3px; }
+  .mdcss label { font-size: 12px; color: #ffe08a; }
+  .mdcss textarea { width: 100%; box-sizing: border-box; min-height: 120px; border: 1px solid #4d7394; background: #122033; color: #f4f8fc; border-radius: 8px; padding: 6px 8px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+  .mdcss .mdcss-hint { font-size: 11px; color: #b7f3e6; min-height: 1.2em; }
 </style>
 </head>
 <body>
@@ -734,6 +740,11 @@ comes before / what comes next as edges. The flowchart redraws from this seed.
     <button type="button" data-font="Source Sans 3">Source Sans 3</button>
     <button type="button" data-font="Andika">Andika</button>
   </div>
+</section>
+<section class="mdcss" id="mdcss">
+  <label for="mdCssBox">Markdown CSS · applies as you type</label>
+  <textarea id="mdCssBox" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="# #designOptions&#10;- background: #101820&#10;&#10;## .costitle&#10;- color: #ff3355"></textarea>
+  <div class="mdcss-hint" id="mdCssHint" aria-live="polite"></div>
 </section>
 </div>
 <nav id="tabs"></nav>
@@ -2655,6 +2666,186 @@ async function loadLive() {
     i = (i + 1) % frames.length;
     dots.textContent = frames[i];
   }, 400);
+})();
+</script>
+<script>
+/* Markdown CSS textbox (24 Dec): resolves the textbox in the sandwich dropdown on every
+   input event and writes the CSS into <style id="pq-md-css"> right after the main <style>. */
+(function () {
+  "use strict";
+
+  /* pqStripStyleClose: removes any text that could close the <style> element.
+     Input: any string (the compiled CSS). Output: the same string without "</style" (any case). */
+  function pqStripStyleClose(css) {
+    return String(css).replace(/<\s*\/\s*style/gi, "");
+  }
+
+  /* pqDecls: turns declaration lines into CSS declarations.
+     Input: array of lines; each line may start with "- " or "* " and may lack ";".
+     Output: array of "  prop: value;" strings; lines without "prop: value" or with braces are dropped. */
+  function pqDecls(lines) {
+    var out = [];
+    for (var k = 0; k < lines.length; k++) {
+      var t = lines[k].trim().replace(/^[-*+]\s+/, "").replace(/^[-*+]$/, "");
+      if (!t || /[{}]/.test(t)) continue;
+      var c = t.indexOf(":");
+      if (c <= 0 || c === t.length - 1) continue;   /* incomplete while typing: skip */
+      t = t.replace(/;\s*$/, "");
+      out.push("  " + t + ";");
+    }
+    return out;
+  }
+
+  /* pqFlushRaw: keeps a run of lines that sit outside any heading block.
+     Input: array of lines. Output: the text if it holds CSS braces, otherwise "". */
+  function pqFlushRaw(lines) {
+    var t = lines.join("\n");
+    return t.indexOf("{") >= 0 ? t.trim() : "";
+  }
+
+  /* pqCompileMdCss: compiles the markdown API for CSS into CSS.
+     Input: the textbox string. Accepted forms:
+       - fenced blocks ``` css ... ``` or plain ``` ... ``` (inside is CSS, used as is);
+       - headings whose text is the selector ("# #top", "## .node", "### svg"), followed by
+         declaration lines until the next heading;
+       - raw CSS with braces and no markdown, passed through unchanged.
+     Output: a CSS string, possibly "", with "</style" removed. Never throws. */
+  function pqCompileMdCss(text) {
+    var lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
+    var out = [], raw = [], block = null, inFence = false, fence = [];
+    var fenceOpen = /^\s*(```|~~~)\s*([A-Za-z0-9_-]*)\s*$/;
+    var fenceClose = /^\s*(```|~~~)\s*$/;
+    var heading = /^\s{0,3}(#{1,6})\s+(.*\S)\s*$/;
+    function closeBlock() {
+      if (block) {
+        var d = pqDecls(block.lines);
+        if (d.length) out.push(block.sel + " {\n" + d.join("\n") + "\n}");
+        block = null;
+      }
+    }
+    function flushRaw() { var r = pqFlushRaw(raw); if (r) out.push(r); raw = []; }
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (inFence) {
+        if (fenceClose.test(line)) { inFence = false; out.push(fence.join("\n")); fence = []; }
+        else fence.push(line);
+        continue;
+      }
+      var fo = fenceOpen.exec(line);
+      if (fo && (fo[2] === "" || /^css$/i.test(fo[2]))) {
+        closeBlock(); flushRaw();
+        inFence = true; fence = [];
+        continue;
+      }
+      var h = heading.exec(line);
+      if (h) {
+        closeBlock(); flushRaw();
+        block = { sel: h[2].trim(), lines: [] };
+        continue;
+      }
+      if (block) block.lines.push(line); else raw.push(line);
+    }
+    if (inFence) out.push(fence.join("\n"));   /* unclosed fence while typing: use what is there */
+    closeBlock();
+    var r3 = pqFlushRaw(raw);
+    if (r3) out.push(r3);
+    else if (!out.length) {
+      /* no braces, no headings, no fences: pass the text through; the browser ignores what is invalid */
+      var plain = raw.join("\n").trim();
+      if (plain && plain.indexOf(":") >= 0 && plain.charAt(0) !== "#") out.push(plain);
+    }
+    return pqStripStyleClose(out.join("\n\n"));
+  }
+
+
+  /* pqForceImportant: marks each declaration !important so CSS written after the main CSS
+     wins over more specific main rules and over main !important rules of lower specificity.
+     Input: a CSS string. Output: the same CSS with "!important" added to declarations that lack it.
+     Declarations inside @keyframes are left unchanged. */
+  function pqForceImportant(css) {
+    var src = String(css);
+    var out = "";
+    var i = 0;
+    var stack = [];
+    function skipString(q) {
+      out += src[i++];
+      while (i < src.length) {
+        out += src[i];
+        if (src[i] === "\\") { if (i + 1 < src.length) out += src[++i]; }
+        else if (src[i] === q) { i++; return; }
+        i++;
+      }
+    }
+    while (i < src.length) {
+      var ch = src[i];
+      if (ch === '"' || ch === "'") { skipString(ch); continue; }
+      if (ch === "/" && src[i+1] === "*") {
+        var e = src.indexOf("*/", i+2);
+        if (e < 0) { out += src.slice(i); break; }
+        out += src.slice(i, e+2); i = e+2; continue;
+      }
+      if (ch === "{") { stack.push(src.slice(Math.max(0, i-40), i)); out += ch; i++; continue; }
+      if (ch === "}") {
+        /* end of a declaration list: mark the last declaration in this block */
+        var head = stack.pop() || "";
+        if (!/@keyframes/i.test(head)) out = markLast(out);
+        out += ch; i++; continue;
+      }
+      if (ch === ";") {
+        var head2 = stack.length ? stack[stack.length-1] : "";
+        if (!/@keyframes/i.test(head2) && stack.length) out = markLast(out);
+        out += ch; i++; continue;
+      }
+      out += ch; i++;
+    }
+    return out;
+  }
+  /* markLast: adds !important to the declaration text collected since the last ; { or }.
+     Input: CSS text accumulated so far. Output: that text, possibly with " !important" appended. */
+  function markLast(text) {
+    var cut = Math.max(text.lastIndexOf("{"), text.lastIndexOf("}"), text.lastIndexOf(";"));
+    var decl = text.slice(cut + 1);
+    if (decl.indexOf(":") < 0) return text;
+    if (/!\s*important/i.test(decl)) return text;
+    return text.slice(0, cut + 1) + decl.replace(/\s*$/, "") + " !important" + (decl.match(/\s*$/) || [""])[0];
+  }
+
+  /* pqMdStyleEl: returns the <style id="pq-md-css"> element, creating it right after the main <style>.
+     Input: none. Output: the style element (existing, or newly inserted as the next sibling of head's first style). */
+  function pqMdStyleEl() {
+    var el = document.getElementById("pq-md-css");
+    if (el) return el;
+    el = document.createElement("style");
+    el.id = "pq-md-css";
+    var main = document.head.querySelector("style");
+    if (main) main.insertAdjacentElement("afterend", el);
+    else document.head.appendChild(el);
+    return el;
+  }
+
+  /* pqResolveMdCss: reads the textbox, compiles it and writes the CSS into the override style.
+     Input: none (reads #mdCssBox.value). Output: none; side effect is the new text of #pq-md-css. */
+  function pqResolveMdCss() {
+    var box = document.getElementById("mdCssBox");
+    var hint = document.getElementById("mdCssHint");
+    var css = "";
+    try { css = pqCompileMdCss(box ? box.value : ""); } catch (e) { css = ""; }
+    pqMdStyleEl().textContent = pqForceImportant(css);
+    if (hint) hint.textContent = css ? (css.match(/\{/g) || []).length + " rule block(s) applied" : "";
+  }
+
+  /* start: wires the textbox input event to pqResolveMdCss once the DOM exists.
+     Input: none. Output: none; also exposes window.__pqMdCss = {compile, resolve} for checks. */
+  function start() {
+    var box = document.getElementById("mdCssBox");
+    if (!box) return;
+    pqMdStyleEl();
+    box.addEventListener("input", pqResolveMdCss);
+    pqResolveMdCss();
+    window.__pqMdCss = { compile: pqCompileMdCss, resolve: pqResolveMdCss };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();
 </script>
 </body>
