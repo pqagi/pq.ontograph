@@ -196,6 +196,7 @@ document.getElementById("run").onclick = function () {
   var bo = enc({ html: "<div style=\"font-family:system-ui;padding:8px;\">bms worker</div>" });
   var fo = enc({ html: "<script src=\"" + WORKER_JS + "\"><\/script>" });
   window.__lastWorkerSegs = { ht: decRaw(ht), he: decRaw(he), bo: decRaw(bo), fo: decRaw(fo) };
+  if (window.__partsMatch) window.__partsMatch();
   frame.src = "https://quantos.one/ht_" + ht + "/he_" + he + "/bo_" + bo + "/fo_" + fo + "/base.html#t=" + encodeURIComponent(tok);
   wrap.appendChild(frame);
   log("worker frame generated via QuantOS URL | token in fragment only");
@@ -276,6 +277,7 @@ document.getElementById("run").onclick = function () {
     });
     return out;
   }
+  window.__partsMatch = partsMatch;
   function partsMatch() {
     var lastWorkerSegs = window.__lastWorkerSegs || null;
     var box = document.getElementById("match");
