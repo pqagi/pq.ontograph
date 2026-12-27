@@ -17,8 +17,7 @@ var P1 = 'https://quantos.one/ht_4pXJdudELnQRiprVp88qK1wM6zDEL7/he_Iiw36355ee2ri
 var P2 = 'https://quantos.one/ht_4pXJdudELnQRiprVp88qK1wM6zDEL7/he_Iiw36355ee2riQJf6ZTfXNqdAfu1vs5AhcGMot5lV97TcBwU0N9ri73igWmhLls96YE3ZBbXuvk44aLuq1WSXgfe2qth0AX0RUb7R05AyOUN7ufO681ozwfeMr6Gnt24UYsaTZRPLKPowSFgj7No8NhmCiMBJo9l/bo_e7IGAbAKoIJO4sOLzTKuBSXmLD1ytgjLvU6092xANGvHHEo1NA3K2Yt8TZ5d8x59u8dBLpHVNnXwl0tXGEujyKZmFGqQi4K8kbpMTK2dMSXwh7TSJjAe0elBCXYXXPeMxLTQiq4hlZQSgPS21eMVRwTXN1ZyvfDIKdrTG5FB0GvJMQ56nZJeQ8qr/fo_8Dt/base.html';
 function logLine(s) {
   var el = document.getElementById('log');
-  el.value += (el.value ? '
-' : '') + s;
+  el.value += (el.value ? String.fromCharCode(10) : '') + s;
   el.scrollTop = el.scrollHeight;
 }
 document.getElementById('start').addEventListener('click', function () {
