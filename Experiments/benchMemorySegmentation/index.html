@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>benchMemorySegmentation</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b1020;color:#e8ecf6;font-family:system-ui,sans-serif;}
+  body{padding:14px;}
+  h1{font-size:19px;margin:4px 0 12px 0;}
+  label{display:block;font-size:15px;color:#aab4cc;margin:12px 0 4px 0;}
+  input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:6px;border:1px solid #5b6b96;background:#131a30;color:#e8ecf6;}
+  button{width:100%;font-size:17px;font-weight:700;padding:14px;margin-top:14px;border-radius:8px;border:2px solid #ff8c1a;background:#3a2408;color:#ffb066;}
+  button:disabled{opacity:.35;}
+  textarea{width:100%;box-sizing:border-box;height:200px;font-size:13px;margin-top:14px;border-radius:6px;border:1px solid #5b6b96;background:#0e1425;color:#c8d2ea;padding:8px;}
+  .row{display:flex;gap:8px;} .row>div{flex:1;}
+  #wrap{height:150px;overflow:hidden;margin-top:14px;border:1px solid #26304d;border-radius:6px;}
+  #wk{border:6px ridge #888;transform:scale(0.12);transform-origin:top left;}
+</style>
+</head>
+<body>
+<h1>benchMemorySegmentation</h1>
+
+<label>GitHub token (goes to the worker frame only, never stored)</label>
+<input id="tok" type="password" autocomplete="off">
+<div class="row">
+  <div><label>owner</label><input id="own" value="pqagi"></div>
+  <div><label>repo</label><input id="rep" value="pq.quantos"></div>
+</div>
+<label>source path</label>
+<input id="pth" value="bench/bench-main.v10.js">
+<button id="run">RUN · task the worker (width x height, one way)</button>
+
+<div id="wrap"></div>
+<textarea id="log" readonly></textarea>
+
+<script>
+"use strict";
+var ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+var CANON_CSS = "https://pqagi.github.io/pq.ontograph/style.css";
+var WORKER_JS = "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/bms-worker.js";
+var logEl = document.getElementById("log");
+function log(t){ logEl.value += t + "\n"; logEl.scrollTop = logEl.scrollHeight; }
+function enc(obj){
+  var bytes = new TextEncoder().encode(JSON.stringify(obj));
+  var n = 0n;
+  for (var i = 0; i < bytes.length; i++) n = (n << 8n) | BigInt(bytes[i]);
+  if (n === 0n) return "0";
+  var out = "";
+  while (n > 0n){ out = ALPHA[Number(n % 62n)] + out; n = n / 62n; }
+  return out;
+}
+log("codec check: enc({}) = " + enc({}) + " (canonical 8Dt)");
+
+/* QSerial sender (matched pair with the worker receiver; SEP between repeats) */
+var QS = {
+  SEP: { w: 990, h: 990 },
+  encodeState: function (hi, lo) { return { w: 1000 + hi * 10, h: 1000 + lo * 10 }; },
+  encodeText: function (text) {
+    var bytes = Array.prototype.map.call(new TextEncoder().encode(text), function (b) { return b; });
+    var raw = [QS.encodeState((bytes.length >> 8) & 255, bytes.length & 255)];
+    for (var i = 0; i < bytes.length; i += 2) raw.push(QS.encodeState(bytes[i], bytes[i + 1] || 0));
+    var out = [], prev = null;
+    raw.forEach(function (s) {
+      if (prev && s.w === prev.w && s.h === prev.h) out.push(QS.SEP);
+      out.push(s); prev = s;
+    });
+    return out;
+  },
+  send: function (el, text, stepMs, done) {
+    var states = QS.encodeText(text), i = 0;
+    el.style.width = states[0].w + "px"; el.style.height = states[0].h + "px";
+    var t = setInterval(function () {
+      i++;
+      if (i >= states.length) { clearInterval(t); if (done) done(); return; }
+      el.style.width = states[i].w + "px"; el.style.height = states[i].h + "px";
+    }, stepMs || 90);
+    return states.length;
+  }
+};
+
+/* border reader for the worker's reports (bench v10 readFrom) */
+var STYLES_IN = ["solid", "dotted", "dashed", "double", "groove", "ridge"];
+function readFrom(el, onCall) {
+  var lastTuple = "", restPolls = 0, armed = false, bytes = [], need = -1, gotLen = 0, restCount = 0;
+  setInterval(function () {
+    var c = getComputedStyle(el);
+    var tuple = [c.borderTopStyle, c.borderRightStyle, c.borderBottomStyle, c.borderLeftStyle].join("|");
+    if (!armed) {
+      if (tuple === "ridge|ridge|ridge|ridge") { restPolls++; if (restPolls >= 4) { armed = true; bytes = []; need = -1; gotLen = 0; } }
+      else restPolls = 0;
+      lastTuple = tuple; return;
+    }
+    if (tuple === "ridge|ridge|ridge|ridge") {
+      restCount++;
+      if (restCount >= 4 && (gotLen > 0 || bytes.length > 0)) { armed = false; restPolls = 0; bytes = []; need = -1; gotLen = 0; }
+      lastTuple = tuple; return;
+    }
+    restCount = 0;
+    if (tuple === lastTuple) return;
+    lastTuple = tuple;
+    var digits = [c.borderTopStyle, c.borderRightStyle, c.borderBottomStyle, c.borderLeftStyle].map(function (x) { return STYLES_IN.indexOf(x); });
+    if (digits.some(function (d) { return d < 0; })) return;
+    var v = digits[0] * 216 + digits[1] * 36 + digits[2] * 6 + digits[3];
+    if (v > 255) return;
+    if (gotLen === 0) { need = v * 256; gotLen = 1; return; }
+    if (gotLen === 1) { need += v; gotLen = 2; return; }
+    bytes.push(v);
+    if (bytes.length >= need) {
+      armed = false; restPolls = 0;
+      var chk = (bytes[need - 2] << 8) | bytes[need - 1];
+      var body = bytes.slice(0, need - 2), sum = 0;
+      body.forEach(function (b) { sum = (sum + b) % 65536; });
+      if (sum !== chk) { log("report checksum failed - ignored"); return; }
+      var call = null;
+      try { call = JSON.parse(new TextDecoder().decode(new Uint8Array(body))); } catch (e) {}
+      if (call) onCall(call);
+    }
+  }, 25);
+}
+
+var frame = null, readySeen = false;
+function onReport(call) {
+  if (call.fn === "ready") {
+    log("worker ready | codec " + call.codec);
+    readySeen = true;
+    sendTask();
+  } else if (call.fn === "st") {
+    log("stage " + call.n + (call.chars ? " | source " + call.chars + " chars" : "") + (call.len ? " | url " + call.len + " chars" : ""));
+  } else if (call.fn === "done") {
+    log("DONE | pushed " + call.name + " | commit " + call.sha);
+    log("pages: https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/" + call.name);
+  } else if (call.fn === "err") {
+    log("ERROR | " + call.msg);
+  }
+}
+function sendTask() {
+  var task = { fn: "run",
+    own: document.getElementById("own").value.trim(),
+    rep: document.getElementById("rep").value.trim(),
+    pth: document.getElementById("pth").value.trim() };
+  var n = QS.send(frame, JSON.stringify(task), 90, function () { log("task sent | worker is running"); });
+  log("tasking worker via width x height | " + n + " states");
+}
+document.getElementById("run").onclick = function () {
+  var tok = document.getElementById("tok").value.trim();
+  if (!tok) { log("token needed"); return; }
+  readySeen = false;
+  var wrap = document.getElementById("wrap");
+  wrap.innerHTML = "";
+  frame = document.createElement("iframe");
+  frame.id = "wk";
+  frame.style.width = "1000px"; frame.style.height = "1000px";
+  var ht = enc({ attr: "lang=\"en\"" });
+  var he = enc({ html: "<link rel=\"stylesheet\" href=\"" + CANON_CSS + "\">" });
+  var bo = enc({ html: "<div style=\"font-family:system-ui;padding:8px;\">bms worker</div>" });
+  var fo = enc({ html: "<script src=\"" + WORKER_JS + "\"><\/script>" });
+  frame.src = "https://quantos.one/ht_" + ht + "/he_" + he + "/bo_" + bo + "/fo_" + fo + "/base.html#t=" + encodeURIComponent(tok);
+  wrap.appendChild(frame);
+  log("worker frame generated via QuantOS URL | token in fragment only");
+  readFrom(frame, onReport);
+};
+</script>
+</body>
+</html>
