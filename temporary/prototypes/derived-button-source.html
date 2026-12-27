@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>qOS bridge button — proper URL rebuilt from normal segments</title><style>html,body{margin:0;background:#0a1420;font-family:system-ui,sans-serif}.card{text-align:center;padding:28px 20px 8px}h1{color:#fff;font-size:24px;margin:0 0 8px}p{color:#9cc8ea;font-size:14px;margin:0 0 18px}a{display:inline-block;padding:18px 28px;background:#c82619;color:#fff;text-decoration:none;border-radius:14px;font-size:19px;font-weight:700}#dg{color:#5f7f9e;font-size:12px;margin:14px 0}textarea{width:92%;max-width:900px;height:110px;margin:6px auto 18px;display:block;background:#0d1c2e;color:#cfe8ff;border:1px solid rgba(90,195,255,.32);border-radius:10px;padding:10px;font-size:11px;word-break:break-all}iframe{width:100%;height:78vh;border:0;border-top:1px solid rgba(90,195,255,.32);background:#0a1420}</style></head>
+<body><div class="card"><h1>qOS 2D / 3D monitor</h1><p>Source buffered on quantos.one. The browser's built-in gzip converts the pack into a normal segment, the translator script is stripped from he, and the button URL is rebuilt from normal segments only — printed in the box under the button.</p><div id="slot"></div><textarea id="urlbox" readonly placeholder="rebuilt URL will print here"></textarea><div id="dg">buffering source…</div></div><iframe id="stage" name="stage" title="bridge stage"></iframe><script>
+const B="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+function b62bytes(t){let n=0n;for(let i=0;i<t.length;i++)n=n*62n+BigInt(B.indexOf(t[i]));let z=0;while(z<t.length&&t[z]==="0")z++;const bs=[];while(n>0n){bs.push(Number(n&255n));n>>=8n;}bs.reverse();const all=new Uint8Array(z+bs.length);all.set(bs,z);return all;}
+function b62json(t){return JSON.parse(new TextDecoder().decode(b62bytes(t)));}
+function b62enc(text){const bytes=new TextEncoder().encode(text);let n=0n;for(let i=0;i<bytes.length;i++)n=(n<<8n)+BigInt(bytes[i]);let s="";while(n>0n){s=B[Number(n%62n)]+s;n/=62n;}return s||"0";}
+async function gunzip(bytes){const ds=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));return new Uint8Array(await new Response(ds).arrayBuffer());}
+const SRC="https://pqagi.github.io/pq.quantos/today/monitor-bridge/pq-bridge-button.html";
+fetch(SRC).then(r=>r.text()).then(async src=>{
+const m=src.match(/const SEG = \{ht:"([^"]+)", he:"([^"]+)", bo:"([^"]+)", fo:"([^"]+)"\}/);
+if(!m) throw new Error("segments not found");
+const dg=document.getElementById("dg");
+dg.textContent="source buffered · converting pack…";
+const t0=performance.now();
+const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(src));
+const hex=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+const heObj=b62json(m[2]);
+const hePlain=heObj.head.replace(/<script>[\s\S]*?<\/script>/,"");
+const heSeg=b62enc(JSON.stringify({head:hePlain}));
+const boObj=b62json(m[3]);
+const plain=await gunzip(b62bytes(boObj.pack));
+const bridge=JSON.parse(new TextDecoder().decode(plain));
+const boSeg=b62enc(JSON.stringify({body:bridge.body}));
+const href="https://quantos.one/ht_"+m[1]+"/he_"+heSeg+"/bo_"+boSeg+"/fo_"+m[4]+"/base.html";
+const t1=performance.now();
+dg.textContent="source digest "+hex.slice(0,12)+" · rebuilt URL "+href.length+" chars · normal segments only · conversion "+(t1-t0).toFixed(0)+" ms";
+const a=document.createElement("a");
+a.setAttribute("href",href);
+a.setAttribute("target","stage");
+a.textContent="Open QuantOS · 2D 3D monitor bridge";
+document.getElementById("slot").appendChild(a);
+document.getElementById("urlbox").value=href;
+}).catch(e=>{document.getElementById("dg").textContent="derive failed: "+e.message;});
+</script></body>
+</html>
