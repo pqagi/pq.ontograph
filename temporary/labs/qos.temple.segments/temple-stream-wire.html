@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>temple stream wire - url builder to grandchild via width x height</title>
+<link rel="stylesheet" href="https://pqagi.github.io/pq.ontograph/style.css">
+<style>
+  #childbox { width: 380px; height: 230px; overflow: hidden; border: 1px solid #ff8c1a; }
+  #child { border: 0; display: block; }
+  textarea, input { width: 100%; }
+</style>
+</head>
+<body>
+<h1>temple stream wire</h1>
+<p>builder &rarr; complete URL &rarr; width&times;height stream &rarr; child reconstructs &rarr; child sets grandchild src directly</p>
+
+<h2>URL builder</h2>
+<label>ht (JSON)</label>
+<textarea id="f_ht" rows="2">{}</textarea>
+<label>he (JSON)</label>
+<textarea id="f_he" rows="2">{"html":"&lt;title&gt;fragment&lt;/title&gt;"}</textarea>
+<label>bo (JSON)</label>
+<textarea id="f_bo" rows="3">{"html":"&lt;p&gt;initial fragment&lt;/p&gt;"}</textarea>
+<label>fo (JSON)</label>
+<textarea id="f_fo" rows="2">{}</textarea>
+<button id="compose" type="button">COMPOSE URL</button>
+<button id="stream" type="button" disabled>STREAM URL TO CHILD</button>
+<p id="urlout">not composed</p>
+
+<h2>Child (receiver + grandchild host)</h2>
+<div id="childbox"><iframe id="child" title="child"></iframe></div>
+
+<h2>Log</h2>
+<textarea id="log" rows="10" readonly></textarea>
+
+<script>
+"use strict";
+var ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+function enc(obj) {
+  var bytes = new TextEncoder().encode(JSON.stringify(obj)), n = 0n, i, out = "";
+  for (i = 0; i < bytes.length; i++) n = (n << 8n) | BigInt(bytes[i]);
+  if (n === 0n) return "0";
+  while (n > 0n) { out = ALPHA[Number(n % 62n)] + out; n /= 62n; }
+  return out;
+}
+function logLine(s) {
+  var el = document.getElementById("log");
+  el.value += (el.value ? "\n" : "") + s;
+  el.scrollTop = el.scrollHeight;
+}
+
+/* width x height wire: one URL character per state.
+   width = 80 + index*4 (charset below), height = parity toggle 160/200.
+   REST = 60x120 arms the receiver. END width = 364. Dwell 60 ms. */
+var CS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:./_-+#";
+var REST = { w: 60, h: 120 }, ENDW = 364;
+function statesFor(url) {
+  var st = [], i;
+  for (i = 0; i < url.length; i++) {
+    var idx = CS.indexOf(url[i]);
+    if (idx < 0) throw new Error("char not in wire charset: " + url[i]);
+    st.push({ w: 80 + idx * 4, h: (i % 2 === 0) ? 160 : 200 });
+  }
+  st.push({ w: ENDW, h: (url.length % 2 === 0) ? 160 : 200 });
+  return st;
+}
+
+/* child source: polls its own size, reconstructs, feeds grandchild by src */
+var CHILD_JS = `
+"use strict";
+var CS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:./_-+#";
+var ENDW = 364, RESTW = 60, RESTH = 120;
+var armed = false, restPolls = 0, expectH = 160, buf = "";
+var st = document.getElementById("st"), gc = document.getElementById("gc");
+function poll() {
+  var w = window.innerWidth, h = window.innerHeight;
+  if (!armed) {
+    if (w === RESTW && h === RESTH) { restPolls++; if (restPolls >= 4) { armed = true; buf = ""; expectH = 160; st.textContent = "armed"; } }
+    else restPolls = 0;
+    return;
+  }
+  if (h !== expectH) return;
+  if (w === ENDW) {
+    armed = false; restPolls = 0;
+    st.textContent = "reconstructed " + buf.length + " chars - feeding grandchild";
+    document.getElementById("url").textContent = buf;
+    gc.src = buf;
+    return;
+  }
+  var idx = (w - 80) / 4;
+  if (idx < 0 || idx >= CS.length || Math.floor(idx) !== idx) return;
+  buf += CS[idx];
+  st.textContent = "receiving " + buf.length;
+  expectH = (expectH === 160) ? 200 : 160;
+}
+setInterval(poll, 20);
+`;
+var CHILD_HTML = '<div style="font-family:system-ui;padding:6px;">child | <span id="st">waiting</span></div>'
+  + '<div id="url" style="font-family:monospace;font-size:10px;word-break:break-all;padding:0 6px;"></div>'
+  + '<iframe id="gc" title="grandchild" style="width:96%;height:170px;border:1px solid #888;"></iframe>'
+  + '<script>' + CHILD_JS + '<\/script>';
+
+var composedUrl = null;
+document.getElementById("compose").addEventListener("click", function () {
+  try {
+    var ht = enc(JSON.parse(document.getElementById("f_ht").value));
+    var he = enc(JSON.parse(document.getElementById("f_he").value));
+    var bo = enc(JSON.parse(document.getElementById("f_bo").value));
+    var fo = enc(JSON.parse(document.getElementById("f_fo").value));
+    composedUrl = "https://quantos.one/ht_" + ht + "/he_" + he + "/bo_" + bo + "/fo_" + fo + "/base.html";
+    document.getElementById("urlout").textContent = "composed - " + composedUrl.length + " chars - " + composedUrl;
+    document.getElementById("stream").disabled = false;
+    logLine("composed " + composedUrl.length + " chars");
+  } catch (e) { logLine("compose error: " + e.message); }
+});
+
+var child = document.getElementById("child");
+function setSize(w, h) { child.style.width = w + "px"; child.style.height = h + "px"; }
+setSize(REST.w, REST.h);
+child.src = "https://quantos.one/ht_" + enc({ attr: 'lang="en"' })
+  + "/he_" + enc({ html: '<link rel="stylesheet" href="https://pqagi.github.io/pq.ontograph/style.css">' })
+  + "/bo_" + enc({ html: CHILD_HTML })
+  + "/fo_" + enc({}) + "/base.html";
+logLine("child generated via QuantOS URL - rest state held");
+
+document.getElementById("stream").addEventListener("click", function () {
+  if (!composedUrl) return;
+  var st;
+  try { st = statesFor(composedUrl); } catch (e) { logLine("stream error: " + e.message); return; }
+  document.getElementById("stream").disabled = true;
+  logLine("streaming " + composedUrl.length + " chars at 60 ms dwell");
+  setSize(REST.w, REST.h);
+  var i = 0;
+  setTimeout(function step() {
+    if (i < st.length) { setSize(st[i].w, st[i].h); i++; setTimeout(step, 60); }
+    else { setSize(REST.w, REST.h); logLine("stream complete - child feeds grandchild by src"); document.getElementById("stream").disabled = false; }
+  }, 320);
+});
+logLine("codec check: enc({}) = " + enc({}) + " (canonical 8Dt)");
+</script>
+</body>
+</html>
