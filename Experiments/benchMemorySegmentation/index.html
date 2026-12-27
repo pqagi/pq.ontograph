@@ -29,7 +29,12 @@
 </div>
 <label>source path</label>
 <input id="pth" value="bench/bench-main.v10.js">
-<button id="run">RUN · task the worker (width x height, one way)</button>
+<button id="run">START WORKER</button>
+<div class="row">
+  <div><button id="m-single" class="mode" disabled>SINGLE</button></div>
+  <div><button id="m-split" class="mode" disabled>SPLIT</button></div>
+  <div><button id="m-b62" class="mode" disabled>B62</button></div>
+</div>
 
 <div id="wrap"></div>
 <textarea id="log" readonly></textarea>
@@ -38,7 +43,7 @@
 "use strict";
 var ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 var CANON_CSS = "https://pqagi.github.io/pq.ontograph/style.css";
-var WORKER_JS = "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/bms-worker.js";
+var WORKER_JS = "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/bms-worker.v2.js";
 var logEl = document.getElementById("log");
 function log(t){ logEl.value += t + "\n"; logEl.scrollTop = logEl.scrollHeight; }
 function enc(obj){
@@ -122,11 +127,12 @@ function readFrom(el, onCall) {
 var frame = null, readySeen = false;
 function onReport(call) {
   if (call.fn === "ready") {
-    log("worker ready | codec " + call.codec);
+    log("worker ready | codec " + call.codec + " | pick a segmentation mode");
     readySeen = true;
-    sendTask();
+    document.querySelectorAll(".mode").forEach(function (b) { b.disabled = false; });
   } else if (call.fn === "st") {
-    log("stage " + call.n + (call.chars ? " | source " + call.chars + " chars" : "") + (call.len ? " | url " + call.len + " chars" : ""));
+    if (call.len) log("built | mode " + call.mode + " | url " + call.len + " chars | bo " + call.bo + " fo " + call.fo + " | encode " + call.ms + " ms");
+    else log("stage " + call.n + (call.chars ? " | source " + call.chars + " chars" : ""));
   } else if (call.fn === "done") {
     log("DONE | pushed " + call.name + " | commit " + call.sha);
     log("pages: https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/" + call.name);
@@ -134,14 +140,17 @@ function onReport(call) {
     log("ERROR | " + call.msg);
   }
 }
-function sendTask() {
-  var task = { fn: "run",
+function sendTask(mode) {
+  var task = { fn: "run", mode: mode,
     own: document.getElementById("own").value.trim(),
     rep: document.getElementById("rep").value.trim(),
     pth: document.getElementById("pth").value.trim() };
   var n = QS.send(frame, JSON.stringify(task), 90, function () { log("task sent | worker is running"); });
   log("tasking worker via width x height | " + n + " states");
 }
+["single", "split", "b62"].forEach(function (m) {
+  document.getElementById("m-" + m).onclick = function () { sendTask(m); };
+});
 document.getElementById("run").onclick = function () {
   var tok = document.getElementById("tok").value.trim();
   if (!tok) { log("token needed"); return; }
