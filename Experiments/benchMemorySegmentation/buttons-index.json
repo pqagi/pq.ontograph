@@ -1,0 +1,600 @@
+{
+ "prototypes": [
+  {
+   "name": "bench-v22-button.html",
+   "size": 15918
+  },
+  {
+   "name": "car-world-drive-test-v3.html",
+   "size": 11093
+  },
+  {
+   "name": "car-world-drive-test.html",
+   "size": 10440
+  },
+  {
+   "name": "car-world-stream-test.html",
+   "size": 8584
+  },
+  {
+   "name": "derived-button-source.html",
+   "size": 3792
+  },
+  {
+   "name": "emoji-survivors-url-test.html",
+   "size": 5247
+  },
+  {
+   "name": "grok-parcel-2026-12-18.html",
+   "size": 5269
+  },
+  {
+   "name": "launch-bench-runner-v12.html",
+   "size": 1091
+  },
+  {
+   "name": "launch-bench-runner-v13.html",
+   "size": 992
+  },
+  {
+   "name": "launch-bench-runner-v15.html",
+   "size": 997
+  },
+  {
+   "name": "launch-bench-runner-v17.html",
+   "size": 1006
+  },
+  {
+   "name": "launch-bench-runner-v18.html",
+   "size": 1199
+  },
+  {
+   "name": "launch-bench-runner-v19.html",
+   "size": 1202
+  },
+  {
+   "name": "launch-bench-runner-v2.html",
+   "size": 1026
+  },
+  {
+   "name": "launch-bench-runner-v20.html",
+   "size": 1215
+  },
+  {
+   "name": "launch-bench-runner-v21.html",
+   "size": 1216
+  },
+  {
+   "name": "launch-bench-runner-v22.html",
+   "size": 1218
+  },
+  {
+   "name": "launch-bench-runner-v3.html",
+   "size": 1146
+  },
+  {
+   "name": "launch-bench-runner.html",
+   "size": 1065
+  },
+  {
+   "name": "launch-blob-json.html",
+   "size": 1011
+  },
+  {
+   "name": "launch-counter-loop.html",
+   "size": 2995
+  },
+  {
+   "name": "launch-derived-button.html",
+   "size": 5792
+  },
+  {
+   "name": "launch-dual-tone.html",
+   "size": 5337
+  },
+  {
+   "name": "launch-env-fused.html",
+   "size": 7613
+  },
+  {
+   "name": "launch-flowchart-exec-v2.html",
+   "size": 6097
+  },
+  {
+   "name": "launch-flowchart-exec.html",
+   "size": 5756
+  },
+  {
+   "name": "launch-landing-sketch.html",
+   "size": 6062
+  },
+  {
+   "name": "launch-landing-v2.html",
+   "size": 10049
+  },
+  {
+   "name": "launch-landing.html",
+   "size": 14056
+  },
+  {
+   "name": "launch-member-analysis.html",
+   "size": 6267
+  },
+  {
+   "name": "launch-mic-probe.html",
+   "size": 7167
+  },
+  {
+   "name": "launch-mic-recorder.html",
+   "size": 2840
+  },
+  {
+   "name": "launch-mic-speaker.html",
+   "size": 7072
+  },
+  {
+   "name": "launch-mic-test.html",
+   "size": 3387
+  },
+  {
+   "name": "launch-mrd001-short.html",
+   "size": 1013
+  },
+  {
+   "name": "launch-mrd001.html",
+   "size": 1329
+  },
+  {
+   "name": "launch-nested-speakers.html",
+   "size": 10481
+  },
+  {
+   "name": "launch-qr-expand.html",
+   "size": 6924
+  },
+  {
+   "name": "launch-qr-sim.html",
+   "size": 13882
+  },
+  {
+   "name": "launch-qr-slicer.html",
+   "size": 3533
+  },
+  {
+   "name": "launch-qr-table.html",
+   "size": 13186
+  },
+  {
+   "name": "launch-quad-bootstrap.html",
+   "size": 2835
+  },
+  {
+   "name": "launch-quad-screenshot.html",
+   "size": 2256
+  },
+  {
+   "name": "launch-return-channel.html",
+   "size": 77954
+  },
+  {
+   "name": "launch-sc-program.html",
+   "size": 12670
+  },
+  {
+   "name": "launch-sweep-v2.html",
+   "size": 976
+  },
+  {
+   "name": "launch-sweep.html",
+   "size": 972
+  },
+  {
+   "name": "launch-timing-test.html",
+   "size": 4254
+  },
+  {
+   "name": "launch-tuner-quantos.html",
+   "size": 2063
+  },
+  {
+   "name": "launch-url-builder.html",
+   "size": 13143
+  },
+  {
+   "name": "launch-url-builder_4_7jpu.html",
+   "size": 13143
+  },
+  {
+   "name": "launch-voice-music-qos.html",
+   "size": 15521
+  },
+  {
+   "name": "launch-voice-music-v3.html",
+   "size": 39477
+  },
+  {
+   "name": "launcher-assembled.html",
+   "size": 12882
+  },
+  {
+   "name": "launcher2-assembled.html",
+   "size": 37793
+  },
+  {
+   "name": "linear-search-launcher.html",
+   "size": 2156
+  },
+  {
+   "name": "linear-search-v2-launcher.html",
+   "size": 2302
+  },
+  {
+   "name": "linear-search-v3a-launcher.html",
+   "size": 2058
+  },
+  {
+   "name": "linear-search-v3b-launcher.html",
+   "size": 2310
+  },
+  {
+   "name": "linear-search-v3c-launcher.html",
+   "size": 2618
+  },
+  {
+   "name": "mobile_repair_depot_button_7_8ehs.html",
+   "size": 15838
+  },
+  {
+   "name": "pq-bridge-button.current.html",
+   "size": 32712
+  },
+  {
+   "name": "pq-bridge-button_1_2_5v52.html",
+   "size": 32712
+  },
+  {
+   "name": "pq-bridge-button_1_3_371q.html",
+   "size": 32712
+  },
+  {
+   "name": "quantos-cofounder-post.html",
+   "size": 1536
+  },
+  {
+   "name": "quantos-title-seo-test.html",
+   "size": 2729
+  },
+  {
+   "name": "speaking-hello-world-v2.html",
+   "size": 4179
+  },
+  {
+   "name": "speaking-hello-world-v3.html",
+   "size": 4502
+  },
+  {
+   "name": "speaking-hello-world.html",
+   "size": 2561
+  },
+  {
+   "name": "synthetic-video-driveby.html",
+   "size": 11734
+  },
+  {
+   "name": "test-v4-launcher.html",
+   "size": 2451
+  },
+  {
+   "name": "triad-t1-t2-base.html",
+   "size": 70874
+  }
+ ],
+ "labs": [
+  {
+   "name": "bench-v22-button.html",
+   "size": 15921
+  },
+  {
+   "name": "car-world-drive-test-v3.html",
+   "size": 11545
+  },
+  {
+   "name": "car-world-drive-test.html",
+   "size": 10920
+  },
+  {
+   "name": "car-world-stream-test.html",
+   "size": 9062
+  },
+  {
+   "name": "emoji-survivors-url-test.html",
+   "size": 5735
+  },
+  {
+   "name": "grok-parcel-2026-12-18.html",
+   "size": 5381
+  },
+  {
+   "name": "launch-bench-runner-v12.html",
+   "size": 1087
+  },
+  {
+   "name": "launch-bench-runner-v13.html",
+   "size": 998
+  },
+  {
+   "name": "launch-bench-runner-v15.html",
+   "size": 1003
+  },
+  {
+   "name": "launch-bench-runner-v17.html",
+   "size": 1012
+  },
+  {
+   "name": "launch-bench-runner-v18.html",
+   "size": 1205
+  },
+  {
+   "name": "launch-bench-runner-v19.html",
+   "size": 1208
+  },
+  {
+   "name": "launch-bench-runner-v2.html",
+   "size": 1140
+  },
+  {
+   "name": "launch-bench-runner-v20.html",
+   "size": 1221
+  },
+  {
+   "name": "launch-bench-runner-v21.html",
+   "size": 1222
+  },
+  {
+   "name": "launch-bench-runner-v22.html",
+   "size": 1224
+  },
+  {
+   "name": "launch-bench-runner-v3.html",
+   "size": 1260
+  },
+  {
+   "name": "launch-bench-runner.html",
+   "size": 1179
+  },
+  {
+   "name": "launch-blob-json.html",
+   "size": 1136
+  },
+  {
+   "name": "launch-counter-loop.html",
+   "size": 3115
+  },
+  {
+   "name": "launch-derived-button.html",
+   "size": 5861
+  },
+  {
+   "name": "launch-dual-tone.html",
+   "size": 5457
+  },
+  {
+   "name": "launch-env-fused.html",
+   "size": 7733
+  },
+  {
+   "name": "launch-flowchart-exec-v2.html",
+   "size": 6205
+  },
+  {
+   "name": "launch-flowchart-exec.html",
+   "size": 5864
+  },
+  {
+   "name": "launch-landing-sketch.html",
+   "size": 6181
+  },
+  {
+   "name": "launch-landing-v2.html",
+   "size": 10148
+  },
+  {
+   "name": "launch-landing.html",
+   "size": 14169
+  },
+  {
+   "name": "launch-member-analysis.html",
+   "size": 6386
+  },
+  {
+   "name": "launch-mic-probe.html",
+   "size": 7261
+  },
+  {
+   "name": "launch-mic-recorder.html",
+   "size": 2960
+  },
+  {
+   "name": "launch-mic-speaker.html",
+   "size": 7191
+  },
+  {
+   "name": "launch-mic-test.html",
+   "size": 3507
+  },
+  {
+   "name": "launch-mrd001-short.html",
+   "size": 1132
+  },
+  {
+   "name": "launch-mrd001.html",
+   "size": 1438
+  },
+  {
+   "name": "launch-nested-speakers.html",
+   "size": 10601
+  },
+  {
+   "name": "launch-qr-expand.html",
+   "size": 7030
+  },
+  {
+   "name": "launch-qr-sim.html",
+   "size": 13982
+  },
+  {
+   "name": "launch-qr-slicer.html",
+   "size": 3652
+  },
+  {
+   "name": "launch-qr-table.html",
+   "size": 13292
+  },
+  {
+   "name": "launch-quad-bootstrap.html",
+   "size": 2955
+  },
+  {
+   "name": "launch-quad-screenshot.html",
+   "size": 2376
+  },
+  {
+   "name": "launch-return-channel.html",
+   "size": 78048
+  },
+  {
+   "name": "launch-sc-program.html",
+   "size": 12778
+  },
+  {
+   "name": "launch-sweep-v2.html",
+   "size": 1099
+  },
+  {
+   "name": "launch-sweep.html",
+   "size": 1095
+  },
+  {
+   "name": "launch-timing-test.html",
+   "size": 4324
+  },
+  {
+   "name": "launch-tuner-quantos.html",
+   "size": 2165
+  },
+  {
+   "name": "launch-url-builder.html",
+   "size": 13236
+  },
+  {
+   "name": "launch-url-builder_4_7jpu.html",
+   "size": 13236
+  },
+  {
+   "name": "launch-voice-music-qos.html",
+   "size": 15613
+  },
+  {
+   "name": "launch-voice-music-v3.html",
+   "size": 39570
+  },
+  {
+   "name": "launcher-assembled.html",
+   "size": 12975
+  },
+  {
+   "name": "launcher2-assembled.html",
+   "size": 38072
+  },
+  {
+   "name": "linear-search-launcher.html",
+   "size": 2272
+  },
+  {
+   "name": "linear-search-v2-launcher.html",
+   "size": 2397
+  },
+  {
+   "name": "linear-search-v3a-launcher.html",
+   "size": 2152
+  },
+  {
+   "name": "linear-search-v3b-launcher.html",
+   "size": 2394
+  },
+  {
+   "name": "linear-search-v3c-launcher.html",
+   "size": 2702
+  },
+  {
+   "name": "mobile_repair_depot_button_7_8ehs.html",
+   "size": 15931
+  },
+  {
+   "name": "pq-bridge-button.current.html",
+   "size": 101919
+  },
+  {
+   "name": "pq-bridge-button_1_2_5v52.html",
+   "size": 101919
+  },
+  {
+   "name": "pq-bridge-button_1_3_371q.html",
+   "size": 101919
+  },
+  {
+   "name": "quantos-cofounder-post.html",
+   "size": 1644
+  },
+  {
+   "name": "quantos-title-seo-test.html",
+   "size": 2857
+  },
+  {
+   "name": "speaking-hello-world-v2.html",
+   "size": 4401
+  },
+  {
+   "name": "speaking-hello-world-v3.html",
+   "size": 4724
+  },
+  {
+   "name": "speaking-hello-world.html",
+   "size": 2797
+  },
+  {
+   "name": "synthetic-video-driveby.html",
+   "size": 12196
+  },
+  {
+   "name": "test-v4-launcher.html",
+   "size": 2545
+  },
+  {
+   "name": "triad-t1-t2-base.html",
+   "size": 72004
+  }
+ ],
+ "experiment": [
+  {
+   "name": "bench-main.v10.js.single.button.html",
+   "size": 37632
+  },
+  {
+   "name": "bench-memory-segmentation.button.html",
+   "size": 34815
+  },
+  {
+   "name": "bms-worker.js",
+   "size": 9223
+  },
+  {
+   "name": "bms-worker.v2.js",
+   "size": 10746
+  },
+  {
+   "name": "index.html",
+   "size": 11061
+  }
+ ]
+}

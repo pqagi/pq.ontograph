@@ -41,12 +41,13 @@
 
 <h1 style="margin-top:22px;">Button records from Git</h1>
 <div id="records" style="font-size:15px;line-height:1.5;">loading…</div>
+<button id="moreBtn" style="width:100%;margin-top:10px;">loading…</button>
 
 <script>
 "use strict";
 var ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 var CANON_CSS = "https://pqagi.github.io/pq.ontograph/style.css";
-var WORKER_JS = "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/bms-worker.v2.js";
+var WORKER_JS = "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/bms-worker.v3.js";
 var logEl = document.getElementById("log");
 function log(t){ logEl.value += t + "\n"; logEl.scrollTop = logEl.scrollHeight; }
 function enc(obj){
@@ -182,41 +183,65 @@ document.getElementById("run").onclick = function () {
       + '<div style="color:#aab4cc;font-size:13px;">' + esc(meta) + '</div></div>';
   }
   var html = "";
+  var SNAP = "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/buttons-index.json";
+  function section(title, files, base) {
+    html += '<div style="color:#e8ecf6;font-weight:700;margin:14px 0 4px 0;">' + title + ' \u00b7 ' + files.length + '</div>';
+    files.forEach(function (f) { html += row(f.name, f.size + " B", base + f.name); });
+    box.innerHTML = html;
+  }
+  function fromSnapshot() {
+    return fetch(SNAP).then(function (r) { return r.json(); }).then(function (snap) {
+      section("Prototypes \u00b7 temporary/prototypes", snap.prototypes, "https://pqagi.github.io/pq.ontograph/temporary/prototypes/");
+      section("Labs \u00b7 temporary/labs", snap.labs, "https://pqagi.github.io/pq.ontograph/temporary/labs/");
+      section("This experiment \u00b7 Experiments/benchMemorySegmentation", snap.experiment, "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/");
+      html += '<div style="color:#aab4cc;font-size:13px;margin-top:8px;">folder lists: snapshot committed in git (the API allowance on this connection is spent)</div>';
+      box.innerHTML = html;
+    });
+  }
+  function apiList(path) {
+    var tokEl = document.getElementById("tok");
+    var tok = tokEl ? tokEl.value.trim() : "";
+    var opts = tok ? { headers: { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" } } : {};
+    return fetch("https://api.github.com/repos/pqagi/pq.ontograph/contents/" + path, opts).then(function (r) { return r.json(); }).then(function (j) {
+      if (!Array.isArray(j)) throw new Error((j && j.message) || "api unavailable");
+      return j;
+    });
+  }
   fetch("https://pqagi.github.io/pq.ontograph/pq/index.json").then(function (r) { return r.json(); }).then(function (idx) {
-    html += '<div style="color:#e8ecf6;font-weight:700;margin:10px 0 4px 0;">Records · pq/index.json · ' + idx.records.length + '</div>';
+    html += '<div style="color:#e8ecf6;font-weight:700;margin:10px 0 4px 0;">Records \u00b7 pq/index.json \u00b7 ' + idx.records.length + '</div>';
     idx.records.forEach(function (rec) {
-      html += row(rec.title || rec.record, rec.agent + " · " + (rec.saved || "") + " · url " + rec.urlLength + " chars · " + (rec.shortAddress || ""),
+      html += row(rec.title || rec.record, rec.agent + " \u00b7 " + (rec.saved || "") + " \u00b7 url " + rec.urlLength + " chars \u00b7 " + (rec.shortAddress || ""),
         "https://pqagi.github.io/pq.ontograph/pq/" + rec.file);
     });
     box.innerHTML = html;
-    return fetch("https://api.github.com/repos/pqagi/pq.ontograph/contents/temporary/prototypes").then(function (r) { return r.json(); });
-  }).then(function (files) {
-    if (Array.isArray(files)) {
-      html += '<div style="color:#e8ecf6;font-weight:700;margin:14px 0 4px 0;">Prototypes · temporary/prototypes · ' + files.length + '</div>';
-      files.forEach(function (f) {
-        html += row(f.name, f.size + " B", "https://pqagi.github.io/pq.ontograph/temporary/prototypes/" + f.name);
-      });
+    loadFolders();
+  }).catch(function (e) { box.innerHTML = '<div style="color:#ff9c9c;">records failed: ' + esc(e.message) + '</div>'; });
+  var moreBtn = document.getElementById("moreBtn");
+  var loadedCount = 0;
+  function setMore(label, enabled) { moreBtn.textContent = label; moreBtn.disabled = !enabled; }
+  moreBtn.addEventListener("click", function () { loadFolders(); });
+  function loadFolders() {
+    setMore("loading folders\u2026", false);
+    apiList("temporary/prototypes").then(function (files) {
+      loadedCount += files.length;
+      section("Prototypes \u00b7 temporary/prototypes", files, "https://pqagi.github.io/pq.ontograph/temporary/prototypes/");
+      return apiList("temporary/labs");
+    }).then(function (files) {
+      loadedCount += files.length;
+      section("Labs \u00b7 temporary/labs", files, "https://pqagi.github.io/pq.ontograph/temporary/labs/");
+      return apiList("Experiments/benchMemorySegmentation");
+    }).then(function (files) {
+      loadedCount += files.length;
+      section("This experiment \u00b7 Experiments/benchMemorySegmentation", files, "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/");
+      setMore("all loaded \u00b7 " + loadedCount + " files", false);
+    }).catch(function (e) {
+      html += '<div style="color:#ff9c9c;font-size:13px;margin-top:8px;">git api: ' + esc(e.message) + ' - showing the committed snapshot instead</div>';
       box.innerHTML = html;
-    }
-    return fetch("https://api.github.com/repos/pqagi/pq.ontograph/contents/temporary/labs").then(function (r) { return r.json(); });
-  }).then(function (files) {
-    if (Array.isArray(files)) {
-      html += '<div style="color:#e8ecf6;font-weight:700;margin:14px 0 4px 0;">Labs · temporary/labs · ' + files.length + '</div>';
-      files.forEach(function (f) {
-        html += row(f.name, f.size + " B", "https://pqagi.github.io/pq.ontograph/temporary/labs/" + f.name);
-      });
-      box.innerHTML = html;
-    }
-    return fetch("https://api.github.com/repos/pqagi/pq.ontograph/contents/Experiments/benchMemorySegmentation").then(function (r) { return r.json(); });
-  }).then(function (files) {
-    if (Array.isArray(files)) {
-      html += '<div style="color:#e8ecf6;font-weight:700;margin:14px 0 4px 0;">This experiment · Experiments/benchMemorySegmentation · ' + files.length + '</div>';
-      files.forEach(function (f) {
-        html += row(f.name, f.size + " B", "https://pqagi.github.io/pq.ontograph/Experiments/benchMemorySegmentation/" + f.name);
-      });
-      box.innerHTML = html;
-    }
-  }).catch(function (e) { box.innerHTML = html + '<div style="color:#ff9c9c;">list failed: ' + esc(e.message) + '</div>'; });
+      var done = function () { setMore("MORE TO LOAD - blocked: " + e.message + " \u00b7 tap to retry", true); };
+      fromSnapshot().then(done).catch(done);
+    });
+  }
+
 })();
 </script>
 </body>
