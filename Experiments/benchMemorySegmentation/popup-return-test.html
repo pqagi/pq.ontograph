@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>popup return test - opener</title>
+<link rel='stylesheet' href='https://pqagi.github.io/pq.ontograph/style.css'>
+</head>
+<body>
+<h1>popup return test</h1>
+<p>opener on pqagi.github.io &rarr; popup pages on quantos.one (cross-origin). The opener keeps the window handle: it navigates the popup, the popup returns by its own history, the opener closes it.</p>
+<button id='start' type='button'>START SEQUENCE</button>
+<textarea id='log' rows='12' readonly style='width:100%;'></textarea>
+<script>
+'use strict';
+var P1 = 'https://quantos.one/ht_4pXJdudELnQRiprVp88qK1wM6zDEL7/he_Iiw36355ee2riQJf6ZTfXNqdAfu1vs5AhcGMot5lV97TcBwU0N9ri73igWmhLls96YE3ZBbXuvk44aLuq1WSXgfe2qth0AX0RUb7R05AyOUN7ufO681ozwfeMr6Gnt24UYsaTZRPLKPowSFgj7HlQ8sgaoCfkCHF/bo_7rPop3IGWdhXitbMyxEMidU8nIiVwXpIYs9DOrBaVRNHHvnqSeOzopqj9B205D68KWNwLkaLJ3c1MGwkMIjMZ58WL/fo_8Dt/base.html';
+var P2 = 'https://quantos.one/ht_4pXJdudELnQRiprVp88qK1wM6zDEL7/he_Iiw36355ee2riQJf6ZTfXNqdAfu1vs5AhcGMot5lV97TcBwU0N9ri73igWmhLls96YE3ZBbXuvk44aLuq1WSXgfe2qth0AX0RUb7R05AyOUN7ufO681ozwfeMr6Gnt24UYsaTZRPLKPowSFgj7No8NhmCiMBJo9l/bo_e7IGAbAKoIJO4sOLzTKuBSXmLD1ytgjLvU6092xANGvHHEo1NA3K2Yt8TZ5d8x59u8dBLpHVNnXwl0tXGEujyKZmFGqQi4K8kbpMTK2dMSXwh7TSJjAe0elBCXYXXPeMxLTQiq4hlZQSgPS21eMVRwTXN1ZyvfDIKdrTG5FB0GvJMQ56nZJeQ8qr/fo_8Dt/base.html';
+function logLine(s) {
+  var el = document.getElementById('log');
+  el.value += (el.value ? '
+' : '') + s;
+  el.scrollTop = el.scrollHeight;
+}
+document.getElementById('start').addEventListener('click', function () {
+  logLine('opening popup page 1 (quantos.one) ...');
+  var w = window.open(P1, 'qos-pop', 'width=420,height=320');
+  if (!w) { logLine('popup BLOCKED by the browser'); return; }
+  logLine('popup opened - opener holds the handle');
+  setTimeout(function () {
+    if (w.closed) { logLine('popup already closed - sequence stops'); return; }
+    w.location = P2;
+    logLine('opener navigated the popup to page 2');
+  }, 3000);
+  setTimeout(function () {
+    logLine('page 2 returns itself by history.back() - watch the popup');
+  }, 6500);
+  setTimeout(function () {
+    if (w.closed) { logLine('popup closed before the close step'); return; }
+    w.close();
+    logLine('opener called w.close()');
+    setTimeout(function () { logLine('popup closed state: ' + w.closed); }, 500);
+  }, 11000);
+});
+logLine('ready');
+</script>
+</body>
+</html>
